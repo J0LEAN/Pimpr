@@ -26,7 +26,7 @@ veut le changer.
 les trois widgets phares, puis les icônes. Android demande de confirmer chaque widget et
 chaque icône, c'est lui qui les pose.
 
-**Packs d'icônes.** Deux packs pour Cerise, plus onze styles indépendants. Le pack principal
+**Packs d'icônes.** Deux packs, tous deux tirés de Cerise. Le pack principal
 a ses propres tuiles et 16 icônes dessinées pour lui ; la version « illustrée » taille ses
 tuiles dans les images du thème. On choisit un pack, on coche ses applis, et Pimpr pose les
 icônes sur l'écran d'accueil :

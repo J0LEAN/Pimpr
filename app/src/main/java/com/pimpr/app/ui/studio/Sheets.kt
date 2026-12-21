@@ -87,7 +87,7 @@ fun CitySheet(search: suspend (String) -> List<PlaceResult>, onPick: (Place) -> 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppSheet(apps: List<AppEntry>?, onPick: (AppEntry) -> Unit, onDismiss: () -> Unit) {
-    val pack = remember { IconPacks.get("encre") }
+    val pack = remember { IconPacks.all.first() }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
         Column(Modifier.padding(bottom = 24.dp)) {
             Text("Ouvrir quelle appli ?", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)

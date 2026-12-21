@@ -103,6 +103,7 @@ class LogicTest {
         val glyphs = Json.decodeFromString<Map<String, List<String>>>(File("src/main/res/raw/glyphs.json").readText()).keys +
             Json.decodeFromString<Map<String, String>>(File("src/main/res/raw/brands.json").readText()).keys.map { "b_$it" }
         val packs = IconPacks.all.map { it.id }.toSet()
+        assertEquals("une icône d'un pack retiré prend le premier pack", IconPacks.all.first(), IconPacks.get("encre"))
         val fonts = Fonts.all.map { it.id }.toSet()
         val needed = mapOf(Scene.CLOUDS to 7, Scene.AURORA to 2, Scene.COSMOS to 7, Scene.MARBLE to 3, Scene.DUNES to 7, Scene.RETRO to 6, Scene.SHAPES to 2, Scene.FLOWERS to 5, Scene.CHECKER to 3, Scene.PLAIN to 1)
         assertEquals(Themes.all.size, Themes.all.map { it.id }.toSet().size)

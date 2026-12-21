@@ -1,8 +1,7 @@
 # Crédits et licences des éléments tiers
 
 Pimpr embarque quelques éléments créés par d'autres : des images créées avec Gemini pour les
-thèmes, des pictogrammes, des logos d'applis et des polices. Les tuiles des packs d'icônes
-indépendants et les widgets sont dessinés par le code de l'app.
+thèmes, des pictogrammes, des logos d'applis et des polices. Les widgets sont dessinés par le code de l'app.
 
 ## Images des thèmes
 
