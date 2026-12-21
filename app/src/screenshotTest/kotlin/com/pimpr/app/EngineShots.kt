@@ -164,3 +164,35 @@ fun NewThemes2() = Sheet { pairs(it, -2) }
 
 @PreviewTest @Preview(widthDp = 1014, heightDp = 720) @Composable
 fun NewThemes3() = Sheet { pairs(it, -3) }
+
+/** Thèmes à kit complet : verrouillage, accueil, pack d'icônes (tuiles à logo puis icônes dessinées) et pleine page. */
+@PreviewTest @Preview(widthDp = 1000, heightDp = 700) @Composable
+fun KitTheme1() = Sheet { kit(it, "cerise") }
+
+private fun kit(ctx: Context, id: String): Bitmap {
+    val theme = ImageThemes.themes.first { it.id == id }
+    val pack = IconPacks.get(theme.iconPack)
+    val cw = 540; val ch = 1170; val gap = 24
+    val sheet = Bitmap.createBitmap(2000, 1400, Bitmap.Config.ARGB_8888)
+    val c = Canvas(sheet)
+    c.drawColor(0xFF2A2A33.toInt())
+    c.drawBitmap(PreviewPainter.lock(ctx, theme, cw, ch, SHOT_NOW), gap.toFloat(), gap.toFloat(), null)
+    c.drawBitmap(PreviewPainter.home(ctx, theme, cw, ch, SHOT_NOW), (cw + gap * 2).toFloat(), gap.toFloat(), null)
+    val left = (cw + gap) * 2 + gap
+    c.save()
+    c.translate(left.toFloat(), gap.toFloat())
+    c.drawBitmap(WallpaperPainter.render(pack.backdrop, 824, ch), 0f, 0f, null)
+    val glyphs = IconPacks.showcase.take(8) + ImageThemes.kitIcons.values.map { it.first() }
+    glyphs.forEachIndexed { i, g -> IconRenderer.draw(ctx, c, pack, IconSubject(glyph = g, index = i), 32f + i % 4 * 196f, 24f + i / 4 * 190f, 170f) }
+    c.restore()
+    // Tel que le launcher le reçoit : pleine page, puis rogné en rond.
+    listOf("b_instagram", "b_tiktok", "b_youtube", "b_whatsapp", "call", "photo_camera", "partly_cloudy_day", "b_gmail").forEachIndexed { i, g ->
+        val full = IconRenderer.bitmap(ctx, pack, IconSubject(glyph = g, index = i), 240, fullBleed = true)
+        val x = gap + 80f + i * 200f; val y = 1300f
+        c.save()
+        c.clipPath(android.graphics.Path().apply { addCircle(x, y, 80f, android.graphics.Path.Direction.CW) })
+        c.drawBitmap(full, x - 120f, y - 120f, null)
+        c.restore()
+    }
+    return sheet
+}

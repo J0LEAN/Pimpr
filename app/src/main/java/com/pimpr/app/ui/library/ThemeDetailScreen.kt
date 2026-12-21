@@ -144,7 +144,7 @@ fun ThemeDetailScreen(
                 PimprIcon("chevron_right", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (theme.credit.isNotEmpty()) Text(
-                "Images : ${theme.credit}. Domaine public ou CC0.",
+                theme.credit,
                 Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

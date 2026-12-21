@@ -2,12 +2,15 @@
 """Prépare les thèmes à images de Pimpr.
 
 Entrée : un dossier par thème (hero.*, w1.* à w4.*, manifest.json) et tools/themes_spec.py.
+Un thème marqué `kit` a aussi home.*, texture.*, tuiles.* (grille 2 × 2) et icones.* (grille
+4 × 4, dans l'ordre de KIT_ICONS) ; il se passe de manifest.json. Un thème dont le dossier est
+absent garde ses images, sa ligne de catalogue et ses crédits actuels.
 Sortie : les images recadrées en WebP dans app/src/main/res/raw, le catalogue Kotlin
 (ImageThemeData.kt) et la liste des crédits (docs/CREDITS-IMAGES.md).
 
     python3 -I tools/build_themes.py <dossier des sources>
 """
-import colorsys, glob, json, os, sys
+import colorsys, glob, json, os, re, sys
 import numpy as np
 from PIL import Image, ImageFilter
 
@@ -20,6 +23,10 @@ RAW = os.path.join(ROOT, "app/src/main/res/raw")
 KT = os.path.join(ROOT, "app/src/main/java/com/pimpr/app/data/catalog/ImageThemeData.kt")
 CREDITS = os.path.join(ROOT, "docs/CREDITS-IMAGES.md")
 LOCK = (1080, 2340)
+# Ordre des objets sur la planche icones.*, ligne par ligne (mêmes noms que ImageThemes.kitIcons).
+KIT_ICONS = ["call", "chat", "camera", "photos", "web", "mail", "map", "calendar",
+             "weather", "music", "clock", "notes", "calculator", "files", "settings", "store"]
+AI_CREDIT = "Images créées avec Gemini, l'IA de Google."
 Image.MAX_IMAGE_PIXELS = 400_000_000
 
 
@@ -145,27 +152,100 @@ def make_home(lock, mode, base, seed, pixel):
     return grain(im, 3.5, seed), (720, 1560)
 
 
+def kit_tiles(sheet, size=384):
+    """Les quatre tuiles de la planche, sans le joint ni le bord irrégulier."""
+    s = sheet.width // 2
+    inset = round(s * 0.03)
+    return [sheet.crop((x * s + inset, y * s + inset, (x + 1) * s - inset, (y + 1) * s - inset)).resize((size, size), Image.LANCZOS)
+            for y in (0, 1) for x in (0, 1)]
+
+
+def kit_icons(sheet, ground, size=384):
+    """Les seize objets, chacun recentré sur un fond uni dont les bords valent exactement `ground`."""
+    a = np.asarray(sheet).astype(np.float32)
+    cell = sheet.width / 4
+    boxes = []
+    for i in range(16):
+        x0, y0 = round(i % 4 * cell), round(i // 4 * cell)
+        part = a[y0: y0 + round(cell), x0: x0 + round(cell)]
+        rim = np.concatenate([part[:8].reshape(-1, 3), part[-8:].reshape(-1, 3), part[:, :8].reshape(-1, 3), part[:, -8:].reshape(-1, 3)])
+        # Les ombres sont grises : l'écart de saturation ne garde que l'objet.
+        sat = part.max(2) - part.min(2) - np.median(rim.max(1) - rim.min(1))
+        ys, xs = np.nonzero(sat > 45)
+        l, r = np.percentile(xs, [0.2, 99.8])
+        t, b = np.percentile(ys, [0.2, 99.8])
+        boxes.append((x0 + (l + r) / 2, y0 + (t + b) / 2, max(r - l, b - t)))
+    side = max(b[2] for b in boxes) / 0.74
+    out = []
+    # Le fondu s'arrête à 13 % du bord, là où commence le plus grand objet : l'ombre du voisin disparaît.
+    ramp = (np.minimum(np.arange(size), np.arange(size)[::-1]) / size - 0.045) / 0.085
+    edge = np.clip(np.minimum(ramp[:, None], ramp[None, :]), 0, 1)
+    edge = (edge * edge * (3 - 2 * edge))[..., None]
+    goal = np.array(ground, np.float32)
+    for cx, cy, _ in boxes:
+        box = [round(cx - side / 2), round(cy - side / 2), round(cx + side / 2), round(cy + side / 2)]
+        pad = max(0, -min(box[:2]), max(box[2:]) - sheet.width)
+        src = np.pad(a, ((pad, pad), (pad, pad), (0, 0)), "edge") if pad else a
+        crop = Image.fromarray(src[box[1] + pad: box[3] + pad, box[0] + pad: box[2] + pad].astype(np.uint8)).resize((size, size), Image.LANCZOS)
+        px = np.asarray(crop).astype(np.float32)
+        rim = np.concatenate([px[:6].reshape(-1, 3), px[-6:].reshape(-1, 3), px[:, :6].reshape(-1, 3), px[:, -6:].reshape(-1, 3)])
+        px = px * goal / np.median(rim, 0)
+        px = goal + (px - goal) * edge
+        out.append(Image.fromarray(np.clip(px, 0, 255).astype(np.uint8)))
+    return out
+
+
+def tint(texture, color, size=720):
+    """La matière de `texture`, ramenée à la couleur demandée et à un éclairage égal."""
+    im = texture.convert("L").resize((size, size), Image.LANCZOS)
+    flat = im.filter(ImageFilter.GaussianBlur(size / 12))
+    k = np.asarray(im).astype(np.float32) / np.asarray(flat).astype(np.float32)
+    k = 1 + (k - 1) * 1.6
+    return Image.fromarray(np.clip(k[..., None] * np.array(color, np.float32), 0, 255).astype(np.uint8))
+
+
 def kstr(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$") + '"'
 
 
+def credit_line(m):
+    bits = [m.get("title", "").strip(), m.get("author", "").strip(), str(m.get("year", "")).strip(), m.get("holder", "").strip(), m.get("license", "").strip()]
+    return "- " + ", ".join(b for b in bits if b) + (f" — <{m['source']}>" if m.get("source") else "") + "\n"
+
+
 def main():
     os.makedirs(RAW, exist_ok=True)
-    for old in glob.glob(os.path.join(RAW, "th_*")):
-        os.remove(old)
+    old_rows, old_credits = {}, {}
+    if os.path.exists(KT):
+        for row in re.findall(r"    ImageThemeRow\(\n.*?\n    \),\n", open(KT).read(), re.S):
+            old_rows[re.search(r'"([^"]+)"', row).group(1)] = row
+    if os.path.exists(CREDITS):
+        for part in open(CREDITS).read().split("\n## ")[1:]:
+            name, body = part.split("\n\n", 1)
+            old_credits[name] = body.rstrip("\n") + "\n"
     rows, credits, total = [], [], 0
     for n, spec in enumerate(THEMES):
         d = os.path.join(SRC, spec.get("dir", spec["id"]))
         hero = find(d, spec.get("hero", "hero"))
-        if not hero or not os.path.exists(os.path.join(d, "manifest.json")):
-            print("!! incomplet :", spec["id"]); continue
+        kit = spec.get("kit", False)
+        need = ["home", "w1", "w2", "w3", "w4", "texture", "tuiles", "icones"] if kit else []
+        if not hero or not (kit or os.path.exists(os.path.join(d, "manifest.json"))) or not all(find(d, s) for s in need):
+            if spec["id"] in old_rows and not os.path.isdir(d):
+                rows.append(old_rows[spec["id"]]); credits.append((spec["name"], old_credits.get(spec["name"], "")))
+            else:
+                print("!! incomplet :", spec["id"])
+            continue
         pixel = spec.get("pixel", False)
         rid = "th_" + spec["id"].replace("-", "_")
+        for old in glob.glob(os.path.join(RAW, rid + "_*")):
+            if re.fullmatch(re.escape(rid) + r"_(lock|home|[wtm]\d|i_[a-z]+)\.webp", os.path.basename(old)):
+                os.remove(old)
         lock = cover(Image.open(hero).convert("RGB"), LOCK, spec.get("focus", (0.5, 0.5)), pixel)
         pal = palette(lock, spec)
         home, hsize = make_home(lock, spec.get("home", "soft"), pal["base"], n, pixel)
-        if "homeImage" in spec:
-            home = cover(Image.open(find(d, spec["homeImage"])).convert("RGB"), LOCK, spec.get("homeFocus", (0.5, 0.5)), pixel)
+        home_image = spec.get("homeImage", "home" if kit else None)
+        if home_image:
+            home = cover(Image.open(find(d, home_image)).convert("RGB"), LOCK, spec.get("homeFocus", (0.5, 0.5)), pixel)
             if spec.get("home") == "veil":
                 home = Image.blend(home, Image.new("RGB", home.size, pal["base"]), 0.55)
 
@@ -178,6 +258,16 @@ def main():
                 im.save(p, "WEBP", quality=q, method=6)
             total += os.path.getsize(p)
 
+        if kit:
+            tiles = kit_tiles(Image.open(find(d, "tuiles")).convert("RGB"))
+            pal["tiles"] = [tuple(round(v) for v in np.asarray(t).reshape(-1, 3).mean(0)) for t in tiles]
+            for i, t in enumerate(tiles, 1):
+                save(t, f"t{i}", 84)
+            for name, im in zip(KIT_ICONS, kit_icons(Image.open(find(d, "icones")).convert("RGB"), pal["card2"])):
+                save(im, f"i_{name}", 84)
+            texture = Image.open(find(d, "texture"))
+            save(tint(texture, pal["card"]), "m1", 78)
+            save(tint(texture, pal["card2"]), "m2", 78)
         save(lock, "lock", 80)
         save(home, "home", 72)
         order = spec.get("widgets", ["w1", "w2", "w3", "w4"])
@@ -204,8 +294,8 @@ def main():
             a = (m.get("author") or m.get("holder") or "").strip()
             if a and a not in authors:
                 authors.append(a)
-        credit = spec.get("credit") or ", ".join(authors[:3])
-        credits.append((spec["name"], man))
+        credit = AI_CREDIT if kit else spec.get("credit") or ", ".join(authors[:3])
+        credits.append((spec["name"], f"- {AI_CREDIT}\n" if kit else "".join(credit_line(m) for m in man)))
 
         opt = ""
         for k in ("caption", "ornament"):
@@ -213,6 +303,8 @@ def main():
                 opt += f", {k} = {kstr(spec[k])}"
         if pixel:
             opt += ", pixel = true"
+        if kit:
+            opt += ", kit = true"
         if spec.get("featured"):
             opt += ", featured = true"
         if spec.get("tile"):
@@ -241,13 +333,11 @@ def main():
         f.write("@Suppress(\"unused\")\nprivate val keepImports = listOf<Any>(ShapeKind.ROUNDED, TileShape.SQUIRCLE)\n\n")
         f.write("internal val ImageThemeRows: List<ImageThemeRow> = listOf(\n" + "".join(rows) + ")\n")
     with open(CREDITS, "w") as f:
-        f.write("# Images des thèmes\n\nToutes les images embarquées sont dans le domaine public ou sous licence CC0. "
+        f.write("# Images des thèmes\n\nLes images embarquées sont dans le domaine public ou sous licence CC0, sauf celles des thèmes "
+                "signalés ci-dessous comme créés avec Gemini. "
                 "Elles ont été recadrées, et parfois floutées ou teintées pour servir de fond d'accueil.\n")
-        for name, man in credits:
-            f.write(f"\n## {name}\n\n")
-            for m in man:
-                bits = [m.get("title", "").strip(), m.get("author", "").strip(), str(m.get("year", "")).strip(), m.get("holder", "").strip(), m.get("license", "").strip()]
-                f.write("- " + ", ".join(b for b in bits if b) + (f" — <{m['source']}>" if m.get("source") else "") + "\n")
+        for name, body in credits:
+            f.write(f"\n## {name}\n\n{body}")
     print(f"{len(rows)} thèmes, {total / 1e6:.1f} Mo d'images")
 
 

@@ -131,6 +131,11 @@ class LogicTest {
         }
         assertEquals(Themes.all.sumOf { it.widgets.size }, Themes.all.flatMap { it.widgets }.map { it.id }.toSet().size)
         for (p in IconPacks.all) assertTrue("fond de ${p.id}", p.backdrop.colors.size >= needed.getValue(p.backdrop.scene))
+        for (p in IconPacks.all) {
+            for (i in p.tiles + p.art.values) assertTrue("image $i", File("src/main/res/raw/${i.removePrefix("res:")}.webp").exists())
+            for (g in p.art.keys) assertTrue("picto dessiné $g", g in glyphs)
+            assertTrue("une tuile par couleur dans ${p.id}", p.tiles.isEmpty() || p.tiles.size == p.swatches.size)
+        }
         for (g in IconPacks.showcase) assertTrue("picto $g", g in glyphs)
         for (code in listOf(0, 1, 2, 3, 45, 51, 61, 71, 80, 85, 95, 1234)) {
             assertTrue(WeatherCodes.glyph(code, true) in glyphs)

@@ -74,6 +74,11 @@ data class ImageThemeRow(
     val tile: TileShape = TileShape.SQUIRCLE,
     val shape: ShapeKind = ShapeKind.ROUNDED,
     val corner: Float = 0.42f,
+    /**
+     * Le thème a son kit complet : tuiles d'icônes `th_<id>_t1` à `t4`, icônes dessinées
+     * `th_<id>_i_<nom>` et matières des cartes de widgets `th_<id>_m1` et `m2`.
+     */
+    val kit: Boolean = false,
 )
 
 /** Construit, pour chaque ligne, le thème complet : fonds, pack d'icônes et widgets déjà réglés. */
@@ -90,6 +95,26 @@ object ImageThemes {
     /** Thèmes qui passent tour à tour « à la une » de la bibliothèque. */
     private val spotlight = setOf("sakura", "papillons", "vague", "pixel-crepuscule", "nebuleuse", "nympheas", "chatons", "montagne", "rubans", "fuji", "edo-nuit", "herbier")
 
+    /** Icônes dessinées d'un kit, et les pictogrammes qu'elles remplacent (outils du téléphone et leurs équivalents Google). */
+    val kitIcons: Map<String, List<String>> = mapOf(
+        "call" to listOf("call"),
+        "chat" to listOf("chat_bubble", "forum", "b_googlemessages"),
+        "camera" to listOf("photo_camera"),
+        "photos" to listOf("photo_library", "b_googlephotos"),
+        "web" to listOf("public", "b_googlechrome"),
+        "mail" to listOf("mail", "b_gmail"),
+        "map" to listOf("map", "b_googlemaps"),
+        "calendar" to listOf("calendar_month", "b_googlecalendar"),
+        "weather" to listOf("partly_cloudy_day"),
+        "music" to listOf("music_note"),
+        "clock" to listOf("schedule", "alarm"),
+        "notes" to listOf("sticky_note_2", "b_googlekeep"),
+        "calculator" to listOf("calculate"),
+        "files" to listOf("folder"),
+        "settings" to listOf("settings"),
+        "store" to listOf("local_mall", "b_googleplay"),
+    )
+
     fun res(id: String, part: String) = "th_${id.replace('-', '_')}_$part"
 
     private fun build(r: ImageThemeRow): Triple<Theme, IconPack, IconPack> {
@@ -99,8 +124,12 @@ object ImageThemes {
         val lock = WallpaperSpec(Scene.PLAIN, fallback, variant = variant, image = res(r.id, "lock"))
         fun img(n: Int) = MediaCache.RES + res(r.id, "w$n")
 
-        val card = Background(BackgroundKind.SOLID, listOf(rgb(r.card)))
-        val card2 = Background(BackgroundKind.SOLID, listOf(rgb(r.card2)))
+        fun paper(color: Int, part: String) =
+            if (r.kit) Background(BackgroundKind.IMAGE, listOf(rgb(color)), image = MediaCache.RES + res(r.id, part), dim = 0f)
+            else Background(BackgroundKind.SOLID, listOf(rgb(color)))
+
+        val card = paper(r.card, "m1")
+        val card2 = paper(r.card2, "m2")
         val on = rgb(r.onCard)
         val on2 = rgb(r.onCard2)
         val accent = rgb(r.accent)
@@ -182,11 +211,14 @@ object ImageThemes {
                 Swatch(listOf(lighten(tile, 0.06f), tile), listOf(glyph))
             },
             backdrop = home,
+            tiles = if (r.kit) (1..4).map { MediaCache.RES + res(r.id, "t$it") } else emptyList(),
+            art = if (r.kit) kitIcons.flatMap { (part, glyphs) -> glyphs.map { it to MediaCache.RES + res(r.id, "i_$part") } }.toMap() else emptyMap(),
         )
         val photoPack = pack.copy(
             id = "p-${r.id}", name = "${r.name} illustré", tagline = "Tuiles taillées dans les images du thème",
             swatches = r.tiles.map { t -> Swatch(listOf(rgb(t), rgb(t)), listOf(rgb(0xFFFFFF))) },
             textures = (1..4).map { img(it) },
+            tiles = emptyList(), art = emptyMap(),
         )
         val theme = Theme(
             id = r.id, name = r.name, tagline = r.tagline, category = r.category,
@@ -195,7 +227,7 @@ object ImageThemes {
             lightText = r.dark, clockFont = r.font, featured = r.featured || r.id in spotlight,
             tags = r.tags.split(' ').filter { it.isNotBlank() },
             lockLightText = r.lockLight, ink = on2.takeIf { lum(it) < 0.4f } ?: rgb(0x2A2A2C),
-            credit = r.credit,
+            credit = if (r.kit) r.credit else "Images : ${r.credit}. Domaine public ou CC0.",
         )
         return Triple(theme, pack, photoPack)
     }

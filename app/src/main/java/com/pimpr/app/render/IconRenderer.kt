@@ -2,9 +2,11 @@ package com.pimpr.app.render
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -49,11 +51,15 @@ object IconRenderer {
         val tile = RectF(left + inset, top + inset, left + size - inset, top + size - inset)
         val tilePath = if (fullBleed) Path().apply { addRect(tile, Path.Direction.CW) } else tilePath(pack.tile, tile)
 
+        val art = subject.glyph?.let { pack.art[it] }
+        if (tilePath != null && art != null && picture(c, art, tile, tilePath, fullBleed, p)) return
+
         if (tilePath != null && swatch.tile.isNotEmpty()) {
             p.shader = Colors.gradient(tile.left, tile.top, tile.right, tile.bottom, swatch.tile, 60f)
             c.drawPath(tilePath, p)
             p.shader = null
             if (pack.textures.isNotEmpty()) texture(c, pack, subject.index, tile, tilePath, swatch, p)
+            if (pack.tiles.isNotEmpty()) picture(c, pack.tiles[Math.floorMod(subject.index, pack.tiles.size)], tile, tilePath, fullBleed, p)
             if (pack.gloss) {
                 c.save()
                 c.clipPath(tilePath)
@@ -136,6 +142,26 @@ object IconRenderer {
             p.color = Colors.lighten(swatch.glyph.first(), 0.35f)
             c.drawPath(Shapes.sparkle(left + size * 0.26f, top + size * 0.76f, size * 0.045f), p)
         }
+    }
+
+    /**
+     * Pose une image carrée sur la tuile. En pleine page, elle tient dans la partie que le launcher
+     * laisse voir (72 sur 108) et ses bords se prolongent autour. Renvoie faux si l'image manque.
+     */
+    private fun picture(c: Canvas, image: String, tile: RectF, path: Path, fullBleed: Boolean, p: Paint): Boolean {
+        val side = if (fullBleed) tile.width() * 2f / 3f else tile.width()
+        val bmp = MediaCache.load(image, side.toInt()) ?: return false
+        val shader = BitmapShader(bmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        shader.setLocalMatrix(Matrix().apply {
+            setScale(side / bmp.width, side / bmp.height)
+            postTranslate(tile.centerX() - side / 2f, tile.centerY() - side / 2f)
+        })
+        p.color = 0xFF000000.toInt()
+        p.isFilterBitmap = true
+        p.shader = shader
+        c.drawPath(path, p)
+        p.shader = null
+        return true
     }
 
     /** Remplit la tuile avec un morceau d'image du thème, différent d'une icône à l'autre, puis la teinte. */

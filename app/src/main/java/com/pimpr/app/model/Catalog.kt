@@ -46,7 +46,7 @@ data class Theme(
     val lockLightText: Boolean = lightText,
     /** Couleur du texte foncé posé sur le fond d'écran. */
     val ink: Int = 0xFF27306F.toInt(),
-    /** D'où viennent les images du thème (auteur, collection). */
+    /** Phrase affichée sous le thème : d'où viennent ses images. */
     val credit: String = "",
 )
 
@@ -71,4 +71,8 @@ data class IconPack(
     val backdrop: WallpaperSpec,
     /** Images dans lesquelles tailler les tuiles (vide = tuiles unies). */
     val textures: List<String> = emptyList(),
+    /** Tuiles déjà dessinées, montrées telles quelles, dans le même ordre que [swatches] (vide = aucune). */
+    val tiles: List<String> = emptyList(),
+    /** Icônes entièrement dessinées : nom de pictogramme vers image. Elles remplacent tuile et pictogramme. */
+    val art: Map<String, String> = emptyMap(),
 )

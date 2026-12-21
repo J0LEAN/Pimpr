@@ -1,14 +1,10 @@
 # Images des thèmes
 
-Toutes les images embarquées sont dans le domaine public ou sous licence CC0. Elles ont été recadrées, et parfois floutées ou teintées pour servir de fond d'accueil.
+Les images embarquées sont dans le domaine public ou sous licence CC0, sauf celles des thèmes signalés ci-dessous comme créés avec Gemini. Elles ont été recadrées, et parfois floutées ou teintées pour servir de fond d'accueil.
 
 ## Cerise
 
-- Red Cherries, Robert Spear Dunning, 1866, National Gallery of Art, Washington, CC0 — <https://www.nga.gov/collection/art-object-page.214115.html>
-- Mound of Cherries, William Mason Brown, n.d., National Gallery of Art, Washington, CC0 — <https://www.nga.gov/collection/art-object-page.214113.html>
-- Wild Strawberries and a Carnation in a Wan-Li Bowl, Jacob van Hulsdonck, c. 1620, National Gallery of Art, Washington, CC0 — <https://www.nga.gov/collection/art-object-page.161665.html>
-- Cherries and Strawberries, folio 47 (recto), from Florilegium (A Book of Flower Studies), Unknown, 1608, Cleveland Museum of Art, CC0 — <https://clevelandart.org/art/1963.594.47.a>
-- Still Life with a Basket of Fruit and a Bunch of Asparagus, Louise Moillon, 1630, Art Institute of Chicago, CC0 — <https://www.artic.edu/artworks/62450>
+- Images créées avec Gemini, l'IA de Google.
 
 ## Sauge
 

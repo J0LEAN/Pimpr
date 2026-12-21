@@ -11,14 +11,14 @@ private val keepImports = listOf<Any>(ShapeKind.ROUNDED, TileShape.SQUIRCLE)
 
 internal val ImageThemeRows: List<ImageThemeRow> = listOf(
     ImageThemeRow(
-        "cerise", "Cerise", "Rouge cerise et crème, façon carnet gourmand", ThemeCategory.AESTHETIC,
+        "cerise", "Cerise", "Cerises brillantes, lin crème et ruban de satin", ThemeCategory.AESTHETIC,
         "rouge cerise fruit bordeaux crème vintage coquette amour",
-        dark = false, lockLight = true,
-        card = 0xA5272B, onCard = 0xFAF0F0, card2 = 0xF6EAEA, onCard2 = 0x62181B, accent = 0x7A1B1F,
-        tiles = listOf(0xA5272B, 0xBE6366, 0x872023, 0xF6EAEA),
-        font = "abril", quoteFont = "playfair", recipe = 0,
+        dark = false, lockLight = false,
+        card = 0xA5272B, onCard = 0xFAF0F0, card2 = 0xF5ECE2, onCard2 = 0x62181B, accent = 0x7A1B1F,
+        tiles = listOf(0x83231F, 0xB36862, 0x4E1514, 0xDDCEC6),
+        font = "abril", quoteFont = "playfair", recipe = 1,
         quote = "Juteuse, sucrée, irrésistible.",
-        credit = "Robert Spear Dunning, William Mason Brown, Jacob van Hulsdonck", ornament = "favorite", featured = true,
+        credit = "Images créées avec Gemini, l'IA de Google.", ornament = "favorite", kit = true, featured = true,
     ),
     ImageThemeRow(
         "sauge", "Sauge", "Vert sauge, roses blanches et papier crème", ThemeCategory.AESTHETIC,

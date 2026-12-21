@@ -16,12 +16,15 @@ Quelques thèmes, écran de verrouillage puis écran d'accueil :
 
 ![Gaming et cosmos](docs/screenshots/themes-3.png)
 
+![Le thème Cerise : verrouillage, accueil et pack d'icônes](docs/screenshots/cerise.jpg)
+
 ## Ce que fait l'app
 
 **Bibliothèque de thèmes.** 76 thèmes rangés en douze catégories : Esthétique, Nature et
 fleurs, Paysages, Animaux, Mignon, Anime et Japon, Gaming, Cosmos, Art, Pastel, Minimal,
 Néon et rétro. 51 d'entre eux reposent sur des images du domaine public (tableaux,
-estampes, photos de la NASA et des parcs nationaux, pixel art) ; les 25 autres sont
+estampes, photos de la NASA et des parcs nationaux, pixel art), sauf Cerise dont les images
+ont été créées avec Gemini ; les 25 autres sont
 dessinés par le code. Chaque thème réunit un fond de verrouillage, un fond d'accueil
 assorti, un pack d'icônes et, pour les thèmes à images, une trentaine de widgets déjà réglés. Un thème différent est mis
 à la une chaque jour, et les derniers arrivés ont leur rangée « Nouveautés ».
@@ -41,7 +44,8 @@ chaque icône, c'est lui qui les pose.
 
 **Packs d'icônes.** Deux packs par thème à images, plus onze styles indépendants : un pack
 aux tuiles unies, et une version « illustrée » dont chaque tuile est taillée dans une
-image du thème. On choisit un pack, on coche ses applis, et Pimpr pose les icônes sur
+image du thème. Un thème à kit complet, comme Cerise, a en plus des tuiles et 16 icônes
+dessinées pour lui. On choisit un pack, on coche ses applis, et Pimpr pose les icônes sur
 l'écran d'accueil :
 
 - en **widget 1 × 1**, qui garde la forme exacte du pack ;
@@ -161,7 +165,7 @@ Kotlin et Jetpack Compose, un seul module `app`.
 
 ## Crédits
 
-Images des thèmes dans le domaine public ou sous CC0 (liste dans
+Images des thèmes dans le domaine public ou sous CC0, sauf Cerise créé avec Gemini (liste dans
 [docs/CREDITS-IMAGES.md](docs/CREDITS-IMAGES.md)), pictogrammes Material Symbols
 (Apache 2.0), logos Simple Icons (CC0, marques de leurs propriétaires), polices sous
 licence SIL Open Font, données météo Open-Meteo (CC BY 4.0). Détails dans
