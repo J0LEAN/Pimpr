@@ -83,12 +83,13 @@ import com.pimpr.app.ui.studio.Thumb
 /** Un fond d'écran du catalogue, rattaché au thème dont il vient. */
 data class Wall(val id: String, val name: String, val spec: WallpaperSpec, val category: ThemeCategory, val themeId: String)
 
-/** Tous les fonds des thèmes : celui du verrouillage, puis celui de l'accueil s'il est différent. */
+/** Tous les fonds des thèmes, chaque image une seule fois : ceux du verrouillage, puis ceux de l'accueil. */
 fun wallsOf(themes: List<Theme>): List<Wall> = themes.flatMap { t ->
-    listOfNotNull(
-        Wall("${t.id}-lock", t.name, t.lock, t.category, t.id),
-        Wall("${t.id}-home", "${t.name} (accueil)", t.home, t.category, t.id).takeIf { t.home != t.lock },
-    )
+    t.walls.flatMapIndexed { i, w ->
+        val name = if (i == 0) t.name else "${t.name} ${w.name}"
+        val key = if (i == 0) "" else "${i + 1}"
+        listOf(Wall("${t.id}-lock$key", name, w.lock, t.category, t.id), Wall("${t.id}-home$key", "$name (accueil)", w.home, t.category, t.id))
+    }.distinctBy { it.spec }
 }
 
 /** Décors unis proposés dans le créateur, avant ceux des thèmes. */

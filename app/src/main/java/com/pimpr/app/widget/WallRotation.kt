@@ -1,9 +1,6 @@
 package com.pimpr.app.widget
 
-import android.app.WallpaperManager
 import android.content.Context
-import android.os.Build
-import android.view.WindowManager
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -15,6 +12,7 @@ import com.pimpr.app.model.WallpaperSpec
 import com.pimpr.app.render.Glyphs
 import com.pimpr.app.render.WallpaperPainter
 import com.pimpr.app.services
+import com.pimpr.app.ui.library.WallpaperTarget
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
@@ -39,17 +37,6 @@ object WallRotation {
 
     private fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
 
-    private fun screenSize(context: Context): Pair<Int, Int> {
-        val (w, h) = if (Build.VERSION.SDK_INT >= 30) {
-            val b = context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
-            b.width() to b.height()
-        } else {
-            val dm = context.resources.displayMetrics
-            dm.widthPixels to dm.heightPixels
-        }
-        return minOf(w, h) to maxOf(w, h)
-    }
-
     /** Pose le fond du jour s'il n'a pas déjà été posé aujourd'hui (ou si `force`). */
     fun apply(context: Context, force: Boolean = false): Boolean {
         val prefs = context.services.prefs
@@ -58,16 +45,15 @@ object WallRotation {
         if (!force && prefs.lastWallDay == today) return false
         val spec = pick(key, today) ?: return false
         Glyphs.init(context)
-        val (w, h) = screenSize(context)
         return runCatching {
-            WallpaperManager.getInstance(context).setBitmap(WallpaperPainter.render(spec, w, h))
+            Wallpapers.set(context, WallpaperTarget.BOTH) { _, w, h -> WallpaperPainter.render(spec, w, h) }
             prefs.lastWallDay = today
         }.isSuccess
     }
 
     fun ensure(context: Context) {
         val work = WorkManager.getInstance(context)
-        if (context.services.prefs.wallRotation.value == null) {
+        if (context.services.prefs.let { it.wallRotation.value == null && it.themeWalls.value == null }) {
             work.cancelUniqueWork(WORK)
         } else {
             // Toutes les six heures : le changement suit le jour sans réveiller le téléphone à minuit pile.
@@ -79,6 +65,8 @@ object WallRotation {
 class WallRotationWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         WallRotation.apply(applicationContext)
+        // Filet de sécurité si l'alarme du changement jour/nuit a été perdue.
+        ThemeWallAuto.apply(applicationContext)
         return Result.success()
     }
 }

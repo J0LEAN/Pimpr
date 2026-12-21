@@ -24,9 +24,12 @@ import com.pimpr.app.model.PhotoContent
 import com.pimpr.app.model.QuoteContent
 import com.pimpr.app.model.Scene
 import com.pimpr.app.model.ShapeKind
+import com.pimpr.app.model.StyleCard
 import com.pimpr.app.model.Swatch
 import com.pimpr.app.model.Theme
 import com.pimpr.app.model.ThemeCategory
+import com.pimpr.app.model.ThemeStyle
+import com.pimpr.app.model.ThemeWall
 import com.pimpr.app.model.TileShape
 import com.pimpr.app.model.WallpaperSpec
 import com.pimpr.app.model.WeatherContent
@@ -38,6 +41,12 @@ import com.pimpr.app.model.rgb
 import com.pimpr.app.render.MediaCache
 import com.pimpr.app.render.WallpaperPainter
 import kotlin.math.abs
+
+/**
+ * Un fond du thème : les images `th_<id>_<partie>` du verrouillage et de l'accueil, et leurs versions
+ * de nuit. Sans image de nuit, celle de jour est assombrie de [dim] (0 à 1).
+ */
+data class WallRow(val name: String, val lock: String, val home: String, val lockNight: String = "", val homeNight: String = "", val dim: Float = 1f)
 
 /**
  * Une ligne du catalogue de thèmes à images. Les images vivent dans res/raw sous les noms
@@ -79,6 +88,10 @@ data class ImageThemeRow(
      * `th_<id>_i_<nom>` et matières des cartes de widgets `th_<id>_m1` et `m2`.
      */
     val kit: Boolean = false,
+    /** Les fonds du thème, le principal d'abord (vide = seulement le principal). */
+    val walls: List<WallRow> = emptyList(),
+    /** Le thème a ses sons : `th_<id>_s_ring`, `s_notif` et `s_alarm`. */
+    val sounds: Boolean = false,
 )
 
 /** Construit, pour chaque ligne, le thème complet : fonds, pack d'icônes et widgets déjà réglés. */
@@ -119,6 +132,11 @@ object ImageThemes {
         val fallback = listOf(rgb(r.card), rgb(r.card2))
         val home = WallpaperSpec(Scene.PLAIN, fallback, variant = variant, image = res(r.id, "home"))
         val lock = WallpaperSpec(Scene.PLAIN, fallback, variant = variant, image = res(r.id, "lock"))
+        val walls = r.walls.ifEmpty { listOf(WallRow(r.name, "lock", "home")) }.map { w ->
+            fun spec(part: String) = WallpaperSpec(Scene.PLAIN, fallback, variant = variant, image = res(r.id, part))
+            fun night(part: String, day: String) = if (part.isNotEmpty()) spec(part) else spec(day).copy(night = w.dim)
+            ThemeWall(w.name, spec(w.lock), spec(w.home), night(w.lockNight, w.lock), night(w.homeNight, w.home))
+        }
         fun img(n: Int) = MediaCache.RES + res(r.id, "w$n")
 
         fun paper(color: Int, part: String) =
@@ -157,8 +175,8 @@ object ImageThemes {
         val clockStack = w("Heure", WidgetSize.SMALL, card, ClockContent(style = ClockStyle.STACKED, font = r.font, color = on, accent = accent1, date = DateStyle.SHORT))
         val calMonth = w("Mois", WidgetSize.SMALL, card, CalendarContent(CalendarStyle.MONTH, r.font, on, accent1), padding = 0.3f)
         val calDay = w("Jour", WidgetSize.SMALL, card2, CalendarContent(CalendarStyle.DAY, r.font, on2, accent2))
-        val weatherSmall = w("Météo", WidgetSize.SMALL, card2, WeatherContent(WeatherLayout.DETAILED, color = on2, accent = accent2))
-        val weatherWide = w("Prévisions", WidgetSize.WIDE, card, WeatherContent(WeatherLayout.FORECAST, color = on, accent = accent1))
+        val weatherSmall = w("Météo", WidgetSize.SMALL, card2, WeatherContent(WeatherLayout.DETAILED, font = r.font, color = on2, accent = accent2))
+        val weatherWide = w("Prévisions", WidgetSize.WIDE, card, WeatherContent(WeatherLayout.FORECAST, font = r.font, color = on, accent = accent1))
 
         val wall = w("Polaroïds", WidgetSize.WIDE, card2, PhotoContent(images = listOf(img(1), img(3), img(2)), caption = Caption(text = r.caption.ifBlank { r.name }, font = "caveat"), layout = PhotoLayout.POLAROID))
         val mosaic = w("Mosaïque", WidgetSize.LARGE, Background(BackgroundKind.NONE), PhotoContent(images = listOf(img(1), img(2), img(3), img(4)), layout = PhotoLayout.GRID), padding = 0f)
@@ -217,6 +235,10 @@ object ImageThemes {
             textures = (1..4).map { img(it) },
             tiles = emptyList(), art = emptyMap(),
         )
+        val style = ThemeStyle(
+            font = r.font, quoteFont = r.quoteFont, noteFont = r.quoteFont.takeIf { it != "playfair" } ?: "caveat", corner = r.corner,
+            main = StyleCard(card, on, accent1), second = StyleCard(card2, on2, accent2),
+        )
         val theme = Theme(
             id = r.id, name = r.name, tagline = r.tagline, category = r.category,
             home = home, lock = lock, iconPack = pack.id,
@@ -225,6 +247,7 @@ object ImageThemes {
             tags = r.tags.split(' ').filter { it.isNotBlank() },
             lockLightText = r.lockLight, ink = on2.takeIf { lum(it) < 0.4f } ?: rgb(0x2A2A2C),
             credit = if (r.kit) r.credit else "Images : ${r.credit}. Domaine public ou CC0.",
+            walls = walls, sounds = r.sounds, style = style,
         )
         return Triple(theme, pack, photoPack)
     }

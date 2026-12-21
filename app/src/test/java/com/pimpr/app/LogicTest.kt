@@ -16,10 +16,14 @@ import com.pimpr.app.model.Scene
 import com.pimpr.app.model.VideoContent
 import com.pimpr.app.model.WeatherContent
 import com.pimpr.app.model.WidgetDesign
+import com.pimpr.app.model.dressed
+import com.pimpr.app.model.type
+import com.pimpr.app.model.withStyleOf
 import com.pimpr.app.render.Fonts
 import com.pimpr.app.render.WidgetRenderer
 import com.pimpr.app.ui.icons.IconScope
 import com.pimpr.app.ui.icons.splitApps
+import com.pimpr.app.widget.DayNight
 import com.pimpr.app.widget.Schedules
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -124,7 +128,11 @@ class LogicTest {
         for (t in Themes.all) {
             assertTrue("pack de ${t.id}", t.iconPack in packs)
             assertTrue("police de ${t.id}", t.clockFont in fonts)
-            for (spec in listOf(t.home, t.lock)) {
+            assertEquals("fond principal de ${t.id}", t.lock to t.home, t.walls.first().let { it.lock to it.home })
+            if (t.sounds) for (s in com.pimpr.app.data.SoundKind.entries) {
+                assertTrue("son ${s.part} de ${t.id}", File("src/main/res/raw/${com.pimpr.app.data.catalog.ImageThemes.res(t.id, "s_${s.part}")}.ogg").exists())
+            }
+            for (spec in listOf(t.home, t.lock) + t.walls.flatMap { listOf(it.lock, it.home, it.lockNight, it.homeNight) }) {
                 assertTrue("couleurs de ${t.id}", spec.colors.size >= needed.getValue(spec.scene))
                 spec.image?.let { assertTrue("image $it", File("src/main/res/raw/$it.webp").exists()) }
             }
@@ -207,5 +215,65 @@ class LogicTest {
         val walls = Themes.all.filter { it.category == cat }.map { it.lock }
         assertTrue((20000L..20030L).all { r.pick(cat.name, it) in walls })
         assertNull("une catégorie sans thème ne change rien", r.pick(com.pimpr.app.model.ThemeCategory.JAPAN.name, 20000L))
+    }
+
+    private fun utc(text: String) = java.time.Instant.parse(text).toEpochMilli()
+
+    @Test fun `le soleil se leve et se couche a la bonne heure`() {
+        val lyon = Place("Lyon", 45.76, 4.84)
+        fun near(expected: String, actual: Long) = assertTrue("$expected, calculé ${java.time.Instant.ofEpochMilli(actual)}", kotlin.math.abs(actual - utc(expected)) < 6 * 60_000L)
+        // Solstices à Lyon : 8 h 19 et 16 h 58 l'hiver, 5 h 51 et 21 h 34 l'été (heure de Paris).
+        val winter = DayNight.sun(LocalDate.of(2026, 12, 21), lyon)!!
+        near("2026-12-21T07:19:00Z", winter.first); near("2026-12-21T15:58:00Z", winter.second)
+        val summer = DayNight.sun(LocalDate.of(2026, 6, 21), lyon)!!
+        near("2026-06-21T03:51:00Z", summer.first); near("2026-06-21T19:34:00Z", summer.second)
+        assertNull("pas de lever l'hiver au nord de la Norvège", DayNight.sun(LocalDate.of(2026, 12, 21), Place("Tromsø", 69.65, 18.96)))
+    }
+
+    @Test fun `la nuit suit le soleil, ou l'horloge sans ville`() {
+        val lyon = Place("Lyon", 45.76, 4.84)
+        assertTrue(DayNight.isNight(at(18, 30), paris, lyon))
+        assertTrue("sans ville, il fait jour jusqu'à 20 h", !DayNight.isNight(at(18, 30), paris, null))
+        assertTrue(DayNight.isNight(at(20, 0), paris, null) && DayNight.isNight(at(3, 0), paris, null) && !DayNight.isNight(at(8, 0), paris, null))
+        assertEquals(at(20, 0), DayNight.nextSwitch(at(8, 0), paris, null))
+        assertEquals(at(8, 0), DayNight.nextSwitch(at(3, 0), paris, null))
+        // Une ville aux antipodes du fuseau du téléphone : midi là-bas reste du jour.
+        assertTrue(!DayNight.isNight(utc("2026-11-22T00:00:00Z"), paris, Place("Auckland", -36.85, 174.76)))
+    }
+
+    @Test fun `les fonds d'un theme tournent un par jour a partir du choix`() {
+        val auto = com.pimpr.app.widget.ThemeWallAuto
+        val mode = com.pimpr.app.data.ThemeWallMode("cerise", night = true, daily = true, index = 1, since = auto.today(at(12, 0), paris))
+        fun slot(now: Long) = auto.slot(mode, 3, now, paris, null)
+        assertEquals(com.pimpr.app.widget.ThemeWallAuto.Slot(1, false), slot(at(12, 0)))
+        assertEquals(com.pimpr.app.widget.ThemeWallAuto.Slot(1, true), slot(at(23, 0)))
+        val next = at(23, 59) + 60_000L
+        assertEquals("le même fond jusqu'au petit matin", com.pimpr.app.widget.ThemeWallAuto.Slot(1, true), slot(next + 2 * 3_600_000L))
+        assertEquals(com.pimpr.app.widget.ThemeWallAuto.Slot(2, true), slot(next + 5 * 3_600_000L))
+        assertEquals("après le dernier, on revient au premier", 0, slot(next + 36 * 3_600_000L).index)
+        assertEquals(at(20, 0), auto.nextChange(mode, at(12, 0), paris, null))
+        assertEquals(next + 5 * 3_600_000L, auto.nextChange(mode, at(21, 0), paris, null))
+        assertNull(auto.nextChange(mode.copy(night = false, daily = false), at(12, 0), paris, null))
+    }
+
+    @Test fun `un widget habille garde son contenu, et la photo de l'utilisateur`() {
+        val style = Themes.get("cerise")!!.style!!
+        for (type in com.pimpr.app.model.WidgetType.entries) {
+            val d = com.pimpr.app.ui.defaultDesign(type)
+            val new = d.dressed(style)
+            assertEquals(type, new.content.type)
+            assertEquals(style.main.background, new.background)
+            assertEquals("habiller deux fois ne change rien de plus", new, new.dressed(style))
+            assertEquals(Triple(d.id, d.name, d.size) to d.shape, Triple(new.id, new.name, new.size) to new.shape)
+        }
+        val own = com.pimpr.app.model.Background(com.pimpr.app.model.BackgroundKind.IMAGE, image = "/data/photo.jpg")
+        val clock = WidgetDesign("a", "h", background = own, content = ClockContent(color = 123))
+        val new = clock.dressed(style)
+        assertEquals(own, new.background)
+        assertEquals(ClockContent(color = 123).copy(font = style.font), new.content)
+        // Annuler rend le style d'avant sans perdre ce qui a été écrit entre-temps.
+        val note = WidgetDesign("n", "n", content = com.pimpr.app.model.NoteContent(lines = listOf("pain")))
+        val later = note.dressed(style).let { it.copy(content = (it.content as com.pimpr.app.model.NoteContent).copy(lines = listOf("pain", "lait"))) }
+        assertEquals(note.copy(content = com.pimpr.app.model.NoteContent(lines = listOf("pain", "lait"))), later.withStyleOf(note))
     }
 }

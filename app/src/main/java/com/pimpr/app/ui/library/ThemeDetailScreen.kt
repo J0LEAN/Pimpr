@@ -80,6 +80,8 @@ fun ThemeDetailScreen(
     lockDone: Boolean = false,
     /** Ouvre la variante illustrée du pack, quand le thème en a une. */
     onOpenPhotoPack: (() -> Unit)? = null,
+    /** Fonds qui changent, sons et style des widgets (voir ThemeExtras). */
+    extras: @Composable () -> Unit = {},
 ) {
     var choosing by remember { mutableStateOf(false) }
     var installing by rememberSaveable { mutableStateOf(false) }
@@ -148,6 +150,7 @@ fun ThemeDetailScreen(
                 }
                 PimprIcon("chevron_right", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            extras()
             if (theme.credit.isNotEmpty()) Text(
                 theme.credit,
                 Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

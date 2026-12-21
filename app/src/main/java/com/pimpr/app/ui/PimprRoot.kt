@@ -1,12 +1,10 @@
 package com.pimpr.app.ui
 
-import android.app.WallpaperManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -68,6 +66,7 @@ import com.pimpr.app.model.QuoteContent
 import com.pimpr.app.model.TapKind
 import com.pimpr.app.model.Theme
 import com.pimpr.app.model.VideoContent
+import com.pimpr.app.model.WallpaperSpec
 import com.pimpr.app.model.WeatherContent
 import com.pimpr.app.model.WidgetDesign
 import com.pimpr.app.model.WidgetSize
@@ -101,7 +100,9 @@ import com.pimpr.app.ui.studio.EditorScreen
 import com.pimpr.app.ui.studio.StudioScreen
 import com.pimpr.app.ui.studio.Template
 import com.pimpr.app.widget.Pinner
+import com.pimpr.app.widget.ThemeWallAuto
 import com.pimpr.app.widget.WallRotation
+import com.pimpr.app.widget.Wallpapers
 import com.pimpr.app.services
 import com.pimpr.app.widget.Schedules
 import com.pimpr.app.widget.WidgetUpdater
@@ -223,29 +224,10 @@ private fun HomeTabs(services: Services, nav: NavHostController, tab: String, qu
 
 // ---------------------------------------------------------------- Thème
 
-private fun screenSize(context: Context): Pair<Int, Int> {
-    val (w, h) = if (Build.VERSION.SDK_INT >= 30) {
-        val b = context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
-        b.width() to b.height()
-    } else {
-        val dm = context.resources.displayMetrics
-        dm.widthPixels to dm.heightPixels
-    }
-    return minOf(w, h) to maxOf(w, h)
-}
-
-/** Pose un fond sur l'accueil, le verrouillage ou les deux ; `render` reçoit true pour l'écran de verrouillage. */
-private fun setWallpaper(context: Context, target: WallpaperTarget, render: (lock: Boolean, w: Int, h: Int) -> android.graphics.Bitmap) {
-    val manager = WallpaperManager.getInstance(context)
-    val (w, h) = screenSize(context)
-    // setBitmap renvoie 0, sans erreur, quand le téléphone refuse le fond.
-    fun put(lock: Boolean, flag: Int) = check(manager.setBitmap(render(lock, w, h), null, true, flag) != 0) { "fond refusé" }
-    if (target != WallpaperTarget.LOCK) put(false, WallpaperManager.FLAG_SYSTEM)
-    if (target != WallpaperTarget.HOME) put(true, WallpaperManager.FLAG_LOCK)
-}
-
-private fun applyWallpaper(context: Context, theme: Theme, target: WallpaperTarget) =
-    setWallpaper(context, target) { lock, w, h -> WallpaperPainter.render(if (lock) theme.lock else theme.home, w, h) }
+/** Pose un fond choisi à la main : il arrête les changements automatiques, qui l'auraient remplacé. */
+private fun placeWallpaper(context: Context, target: WallpaperTarget, render: (lock: Boolean, w: Int, h: Int) -> android.graphics.Bitmap): String =
+    if (runCatching { Wallpapers.set(context, target, render) }.isFailure) WALL_KO
+    else if (ThemeWallAuto.stopAll(context)) "Fond d'écran appliqué. Le changement automatique est arrêté." else WALL_OK
 
 private const val WALL_OK = "Fond d'écran appliqué"
 private const val WALL_KO = "Impossible de changer le fond d'écran sur ce téléphone"
@@ -263,6 +245,7 @@ private fun WallsRoute(nav: NavHostController) {
         walls = Walls,
         rotation = rotation,
         onRotation = { key ->
+            if (key != null) ThemeWallAuto.set(context, null)
             context.services.prefs.setWallRotation(key)
             WallRotation.ensure(context)
             if (key != null) scope.launch {
@@ -272,8 +255,7 @@ private fun WallsRoute(nav: NavHostController) {
         },
         onApply = { wall, target ->
             scope.launch {
-                val ok = withContext(Dispatchers.Default) { runCatching { setWallpaper(context, target) { _, w, h -> WallpaperPainter.render(wall.spec, w, h) } }.isSuccess }
-                toast(context, if (ok) WALL_OK else WALL_KO)
+                toast(context, withContext(Dispatchers.Default) { placeWallpaper(context, target) { _, w, h -> WallpaperPainter.render(wall.spec, w, h) } })
             }
         },
         onOpenTheme = { nav.navigate("theme/$it") },
@@ -303,9 +285,9 @@ private fun MakerRoute(nav: NavHostController) {
         onApply = { target ->
             scope.launch {
                 busy = "Application…"
-                val ok = withContext(Dispatchers.Default) { runCatching { setWallpaper(context, target) { _, w, h -> WallMaker.render(context, design, w, h) } }.isSuccess }
+                val said = withContext(Dispatchers.Default) { placeWallpaper(context, target) { _, w, h -> WallMaker.render(context, design, w, h) } }
                 busy = null
-                toast(context, if (ok) WALL_OK else WALL_KO)
+                toast(context, said)
             }
         },
     )
@@ -319,6 +301,20 @@ private fun ThemeRoute(services: Services, nav: NavHostController, theme: Theme,
     var applying by remember { mutableStateOf(false) }
     var homeDone by rememberSaveable { mutableStateOf(false) }
     var lockDone by rememberSaveable { mutableStateOf(false) }
+    fun place(target: WallpaperTarget, spec: (lock: Boolean) -> WallpaperSpec) = scope.launch {
+        applying = true
+        // Si les fonds de ce thème changent déjà tout seuls, on pose celui du moment et on les laisse tourner.
+        val automatic = services.prefs.themeWalls.value?.theme == theme.id
+        val said = withContext(Dispatchers.Default) {
+            val render = { lock: Boolean, w: Int, h: Int -> WallpaperPainter.render(spec(lock), w, h) }
+            if (automatic) if (runCatching { Wallpapers.set(context, target, render) }.isSuccess) WALL_OK else WALL_KO
+            else placeWallpaper(context, target, render)
+        }
+        applying = false
+        if (said != WALL_KO && target != WallpaperTarget.LOCK) homeDone = true
+        if (said != WALL_KO && target != WallpaperTarget.HOME) lockDone = true
+        toast(context, said)
+    }
     ThemeDetailScreen(
         theme = theme,
         pack = IconPacks.get(theme.iconPack),
@@ -327,14 +323,7 @@ private fun ThemeRoute(services: Services, nav: NavHostController, theme: Theme,
         onBack = { nav.popBackStack() },
         onToggleFavorite = { services.prefs.toggleFavorite(theme.id) },
         onApplyWallpaper = { target ->
-            scope.launch {
-                applying = true
-                val ok = withContext(Dispatchers.Default) { runCatching { applyWallpaper(context, theme, target) }.isSuccess }
-                applying = false
-                if (ok && target != WallpaperTarget.LOCK) homeDone = true
-                if (ok && target != WallpaperTarget.HOME) lockDone = true
-                toast(context, if (ok) WALL_OK else WALL_KO)
-            }
+            place(target) { lock -> ThemeWallAuto.specNow(context, theme, lock) }
         },
         onSaveWidgets = {
             theme.widgets.forEach { services.store.save(it.copy(id = newId())) }
@@ -356,6 +345,7 @@ private fun ThemeRoute(services: Services, nav: NavHostController, theme: Theme,
         },
         onOpenPack = { scope -> nav.navigate("pack/${theme.iconPack}" + scope?.let { "?scope=${it.name}" }.orEmpty()) },
         onOpenPhotoPack = "p-${theme.id}".takeIf { id -> IconPacks.all.any { it.id == id } }?.let { id -> { nav.navigate("pack/$id") } },
+        extras = { ThemeExtrasRoute(services, theme) { index, target -> place(target) { lock -> theme.walls[index].spec(lock, night = false) } } },
     )
 }
 
@@ -592,6 +582,9 @@ private fun SettingsRoute(services: Services) {
                 picking = false
                 services.prefs.setDefaultPlace(picked)
                 scope.launch(Dispatchers.Default) {
+                    // Le soleil ne se couche pas à la même heure dans la nouvelle ville.
+                    Schedules.ensure(context)
+                    ThemeWallAuto.apply(context)
                     services.weather.refresh(picked, maxAgeMs = 0L)
                     WidgetUpdater.updateAll(context)
                 }

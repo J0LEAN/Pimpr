@@ -5,6 +5,10 @@ Entrée : un dossier par thème (hero.*, w1.* à w4.*, manifest.json) et tools/t
 Un thème marqué `kit` a aussi home.*, texture.*, tuiles.* (grille 2 × 2) et icones.* (grille
 4 × 4, dans l'ordre de KIT_ICONS) ; il se passe de manifest.json. Un thème dont le dossier est
 absent garde ses images, sa ligne de catalogue et ses crédits actuels.
+
+Fonds de rechange (clé `walls`) : le n-ième fond prend lock<n>.* et home<n>.* s'ils existent,
+sinon l'image du thème indiquée dans le catalogue. Versions de nuit : lock_n.*, home_n.*,
+lock<n>_n.* et home<n>_n.* ; sans elles, l'appli assombrit le fond de jour.
 Sortie : les images recadrées en WebP dans app/src/main/res/raw, le catalogue Kotlin
 (ImageThemeData.kt) et la liste des crédits (docs/CREDITS-IMAGES.md).
 
@@ -243,7 +247,7 @@ def main():
         pixel = spec.get("pixel", False)
         rid = "th_" + spec["id"].replace("-", "_")
         for old in glob.glob(os.path.join(RAW, rid + "_*")):
-            if re.fullmatch(re.escape(rid) + r"_(lock|home|[wtm]\d|i_[a-z]+)\.webp", os.path.basename(old)):
+            if re.fullmatch(re.escape(rid) + r"_((lock|home)\d?(_n)?|[wtm]\d|i_[a-z]+)\.webp", os.path.basename(old)):
                 os.remove(old)
         lock = cover(Image.open(hero).convert("RGB"), LOCK, spec.get("focus", (0.5, 0.5)), pixel)
         pal = palette(lock, spec)
@@ -275,6 +279,33 @@ def main():
             save(tint(texture, pal["card2"]), "m2", 78)
         save(lock, "lock", 80)
         save(home, "home", 72)
+
+        # Fonds : le principal, puis ceux de rechange, chacun avec ses images de nuit si elles existent.
+        def night(part):
+            p = find(d, part + "_n")
+            if p:
+                save(cover(Image.open(p).convert("RGB"), LOCK, pixel=pixel), part + "_n", 78)
+            return part + "_n" if p else ""
+
+        def strength(im):
+            # Un fond déjà sombre s'assombrit moins.
+            return 1.0 if np.mean([lum(px) for px in im.resize((8, 16), Image.BOX).get_flattened_data()]) > 0.35 else 0.35
+
+        walls = [(spec.get("wallName", spec["name"]), "lock", "home", night("lock"), night("home"), strength(lock))]
+        for i, (label, lock_from, home_from) in enumerate(spec.get("walls", []), 2):
+            parts = {}
+            for part, origin in (("lock", lock_from), ("home", home_from)):
+                own = find(d, f"{part}{i}")
+                if own or origin:
+                    im = cover(Image.open(own or find(d, origin[0])).convert("RGB"), LOCK, (0.5 if own else origin[1], 0.5), pixel)
+                    save(im, f"{part}{i}", 78)
+                    parts[part] = f"{part}{i}"
+                    if part == "lock":
+                        dim = strength(im)
+                else:
+                    parts[part] = part
+            walls.append((label, parts["lock"], parts["home"], night(parts["lock"]), night(parts["home"]), dim))
+
         order = spec.get("widgets", ["w1", "w2", "w3", "w4"])
         for i, stem in enumerate(order, 1):
             p = find(d, stem) or hero
@@ -310,6 +341,11 @@ def main():
             opt += ", pixel = true"
         if kit:
             opt += ", kit = true"
+        if len(walls) > 1 or walls[0][3]:
+            opt += ",\n        walls = listOf(\n" + "".join(
+                f"            WallRow({kstr(w[0])}, " + ", ".join(kstr(v) for v in w[1:5]) + f", dim = {w[5]}f),\n" for w in walls) + "        )"
+        if os.path.exists(os.path.join(RAW, rid + "_s_ring.ogg")):
+            opt += ", sounds = true"
         if spec.get("featured"):
             opt += ", featured = true"
         if spec.get("tile"):

@@ -96,6 +96,7 @@ class SystemEventsReceiver : BroadcastReceiver() {
         async {
             WidgetUpdater.updateAll(context)
             Schedules.ensure(context)
+            ThemeWallAuto.apply(context)
         }
     }
 }

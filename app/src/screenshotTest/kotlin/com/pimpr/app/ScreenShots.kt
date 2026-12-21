@@ -183,3 +183,19 @@ fun EditorCountdown() = Shot { EditorScreen(defaultDesign(WidgetType.COUNTDOWN).
 
 @PreviewTest @Preview(widthDp = 412, heightDp = 1100) @Composable
 fun EditorNote() = Shot { EditorScreen(defaultDesign(WidgetType.NOTE).copy(id = "x"), {}, EditorActions()) }
+
+private val extrasState get() = com.pimpr.app.ui.library.ThemeExtrasState(
+    walls = com.pimpr.app.data.ThemeWallMode("cerise", night = true, daily = true), city = "Lyon", soundsAllowed = false,
+    soundsOn = setOf(com.pimpr.app.data.SoundKind.RING), soundsToRestore = true, playing = com.pimpr.app.data.SoundKind.NOTIFICATION, undressed = setOf("x"),
+)
+
+@PreviewTest @Preview(widthDp = 412, heightDp = 1000) @Composable
+fun ThemeExtrasShot() = Shot {
+    androidx.compose.foundation.layout.Column { com.pimpr.app.ui.library.ThemeExtras(Themes.all[0], extrasState, com.pimpr.app.ui.library.ThemeExtrasActions()) }
+}
+
+@PreviewTest @Preview(widthDp = 412, heightDp = 1500) @Composable
+fun DressWidgets() = Shot {
+    val mine = listOf(WidgetType.CLOCK, WidgetType.WEATHER, WidgetType.NOTE, WidgetType.COUNTDOWN, WidgetType.MUSIC).mapIndexed { i, t -> defaultDesign(t).copy(id = "$i") }
+    Box(Modifier.background(MaterialTheme.colorScheme.surface).padding(top = 20.dp)) { com.pimpr.app.ui.library.DressSheet(Themes.all[0], Themes.all[0].style!!, mine) {} }
+}
