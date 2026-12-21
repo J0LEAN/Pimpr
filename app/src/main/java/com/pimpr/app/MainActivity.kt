@@ -18,6 +18,7 @@ import com.pimpr.app.data.ThemeMode
 import com.pimpr.app.ui.PimprRoot
 import com.pimpr.app.ui.theme.PimprTheme
 import com.pimpr.app.widget.Schedules
+import com.pimpr.app.widget.ThemeWallAuto
 import com.pimpr.app.widget.WidgetUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -61,6 +62,7 @@ class MainActivity : ComponentActivity() {
             val services = services
             if (services.weather.refresh(null) != null) WidgetUpdater.updateAll(this@MainActivity)
             Schedules.ensure(this@MainActivity)
+            ThemeWallAuto.apply(this@MainActivity)
         }
     }
 

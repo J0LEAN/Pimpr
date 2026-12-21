@@ -2,6 +2,8 @@ package com.pimpr.app.render
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
@@ -44,7 +46,9 @@ object WallpaperPainter {
                 m.postTranslate((w - bmp.width * s) / 2f, (h - bmp.height * s) / 2f)
                 // Le pixel art reste net : pas de lissage quand on agrandit beaucoup.
                 p.isFilterBitmap = spec.variant != PIXEL
+                if (spec.night > 0f) p.colorFilter = ColorMatrixColorFilter(nightMatrix(spec.night))
                 c.drawBitmap(bmp, m, p)
+                if (spec.night > 0f) candle(c, w, h, spec.night)
                 return
             }
             c.drawColor(spec.colors.firstOrNull() ?: 0xFF202022.toInt())
@@ -66,6 +70,25 @@ object WallpaperPainter {
                 p.shader = null
             }
         }
+    }
+
+    /** Baisse la lumière en gardant des couleurs profondes, un peu plus chaudes qu'en plein jour. */
+    private fun nightMatrix(t: Float): ColorMatrix {
+        val matrix = ColorMatrix().apply { setSaturation(1f + 0.2f * t) }
+        matrix.postConcat(ColorMatrix().apply { setScale(1f - 0.58f * t, 1f - 0.67f * t, 1f - 0.70f * t, 1f) })
+        return matrix
+    }
+
+    /** L'ombre gagne depuis les bords, comme autour d'une bougie posée au milieu de l'image. */
+    private fun candle(c: Canvas, w: Float, h: Float, t: Float) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val dark = (0.62f * t * 255).toInt() shl 24
+        p.shader = RadialGradient(0f, 0f, 1f, intArrayOf(0, 0, dark), floatArrayOf(0f, 0.25f, 1f), Shader.TileMode.CLAMP)
+        c.save()
+        c.translate(w / 2f, h * 0.6f)
+        c.scale(w * 0.75f, h * 0.75f)
+        c.drawRect(-1f, -1f, 1f, 1f, p)
+        c.restore()
     }
 
     private fun Random.f(from: Float, to: Float) = from + nextFloat() * (to - from)

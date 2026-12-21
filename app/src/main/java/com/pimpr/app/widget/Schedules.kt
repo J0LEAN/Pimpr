@@ -65,7 +65,8 @@ object Schedules {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val now = System.currentTimeMillis()
-        val next = designs.mapNotNull { nextUpdate(it, now) }.minOrNull()
+        val walls = context.services.prefs.themeWalls.value?.let { ThemeWallAuto.nextChange(it, now, ZoneId.systemDefault(), context.services.prefs.defaultPlace.value) }
+        val next = (designs.mapNotNull { nextUpdate(it, now) } + listOfNotNull(walls)).minOrNull()
         if (next == null) {
             alarms.cancel(pi)
         } else {
@@ -97,7 +98,9 @@ object Schedules {
             val due = nextUpdate(design, last) ?: continue
             if (due <= now + 1_000L) WidgetUpdater.update(context, id)
         }
+        // L'heure d'abord, puis le fond : le dessiner prend une seconde ou deux.
         ensure(context)
+        ThemeWallAuto.apply(context)
     }
 }
 

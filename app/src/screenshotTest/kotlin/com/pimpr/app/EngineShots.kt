@@ -120,3 +120,23 @@ private fun kit(ctx: Context, id: String): Bitmap {
     }
     return sheet
 }
+
+/** Les fonds d'un thème : verrouillage et accueil, de jour puis de nuit. */
+@PreviewTest @Preview(widthDp = 1000, heightDp = 730) @Composable
+fun KitWalls1() = Sheet { walls("cerise") }
+
+private fun walls(id: String): Bitmap {
+    val theme = ImageThemes.themes.first { it.id == id }
+    val w = 316; val h = 685; val gap = 16
+    val sheet = Bitmap.createBitmap(2000, 1460, Bitmap.Config.ARGB_8888)
+    val c = Canvas(sheet)
+    c.drawColor(0xFF808080.toInt())
+    theme.walls.take(3).forEachIndexed { i, wall ->
+        listOf(true, false).forEachIndexed { j, lock ->
+            listOf(false, true).forEachIndexed { k, night ->
+                c.drawBitmap(WallpaperPainter.render(wall.spec(lock, night), w, h), gap + (i * 2 + j) * (w + gap).toFloat(), gap + k * (h + gap).toFloat(), null)
+            }
+        }
+    }
+    return sheet
+}

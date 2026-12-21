@@ -18,6 +18,11 @@ internal val ImageThemeRows: List<ImageThemeRow> = listOf(
         tiles = listOf(0x83231F, 0xB36862, 0x4E1514, 0xDDCEC6),
         font = "abril", quoteFont = "playfair", recipe = 1,
         quote = "Juteuse, sucrée, irrésistible.",
-        credit = "Images créées avec Gemini, l'IA de Google.", ornament = "favorite", kit = true, featured = true,
+        credit = "Images créées avec Gemini, l'IA de Google.", ornament = "favorite", kit = true,
+        walls = listOf(
+            WallRow("Coupe", "lock", "home", "", "", dim = 1.0f),
+            WallRow("Nœud", "lock2", "home", "", "", dim = 1.0f),
+            WallRow("Satin", "lock3", "home3", "", "", dim = 0.35f),
+        ), featured = true,
     ),
 )

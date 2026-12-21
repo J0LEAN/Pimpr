@@ -10,7 +10,15 @@ data class WallpaperSpec(
     val variant: Int = 0,
     /** Image embarquée (nom de ressource raw) : si elle est là, elle remplace la scène. */
     val image: String? = null,
+    /** Version de nuit : l'image est assombrie et réchauffée (0 = plein jour, 1 = nuit). */
+    val night: Float = 0f,
 )
+
+/** Un des fonds d'un thème, de jour et de nuit. */
+data class ThemeWall(val name: String, val lock: WallpaperSpec, val home: WallpaperSpec, val lockNight: WallpaperSpec, val homeNight: WallpaperSpec) {
+    fun spec(lockScreen: Boolean, night: Boolean): WallpaperSpec =
+        if (lockScreen) { if (night) lockNight else lock } else { if (night) homeNight else home }
+}
 
 enum class ThemeCategory(val label: String) {
     AESTHETIC("Esthétique"),
@@ -48,6 +56,12 @@ data class Theme(
     val ink: Int = 0xFF27306F.toInt(),
     /** Phrase affichée sous le thème : d'où viennent ses images. */
     val credit: String = "",
+    /** Tous les fonds du thème ; le premier est celui de [lock] et [home]. */
+    val walls: List<ThemeWall> = listOf(ThemeWall(name, lock, home, lock.copy(night = 1f), home.copy(night = 1f))),
+    /** Le thème a sa sonnerie, sa notification et son réveil. */
+    val sounds: Boolean = false,
+    /** Polices, couleurs et matières du thème, pour habiller d'autres widgets. */
+    val style: ThemeStyle? = null,
 )
 
 enum class TileShape { SQUIRCLE, CIRCLE, ROUNDED, FLOWER, NONE }
