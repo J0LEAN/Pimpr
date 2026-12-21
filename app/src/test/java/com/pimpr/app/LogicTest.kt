@@ -93,11 +93,10 @@ class LogicTest {
 
     @Test fun `la recherche ignore les accents et croise les mots`() {
         assertTrue(Themes.search("").size == Themes.all.size)
-        assertTrue(Themes.search("JAPON").any { it.id == "vague" })
-        assertTrue(Themes.search("pixel nuit").all { "pixel" in it.tags })
-        assertTrue(Themes.search("neon").isNotEmpty())
+        assertTrue(Themes.search("CREME").any { it.id == "cerise" })
+        assertTrue(Themes.search("rouge vintage").any { it.id == "cerise" })
+        assertTrue(Themes.search("rouge zzzz").isEmpty())
         assertTrue(Themes.search("zzzz").isEmpty())
-        assertTrue(Themes.popularTags.isNotEmpty())
     }
 
     @Test fun `le catalogue est coherent`() {
@@ -190,9 +189,9 @@ class LogicTest {
         assertEquals(Themes.all.size, all.size)
         val days = (20000L until 20000L + all.size).map { r.pick(r.ALL, it) }
         assertEquals("chaque fond passe une fois avant de reboucler", all.size, days.toSet().size)
-        val cat = com.pimpr.app.model.ThemeCategory.JAPAN
-        val japan = Themes.all.filter { it.category == cat }.map { it.lock }
-        assertTrue((20000L..20030L).all { r.pick(cat.name, it) in japan })
-        assertTrue(r.pick(cat.name, 20000L) != r.pick(cat.name, 20001L))
+        val cat = com.pimpr.app.model.ThemeCategory.AESTHETIC
+        val walls = Themes.all.filter { it.category == cat }.map { it.lock }
+        assertTrue((20000L..20030L).all { r.pick(cat.name, it) in walls })
+        assertNull("une catégorie sans thème ne change rien", r.pick(com.pimpr.app.model.ThemeCategory.JAPAN.name, 20000L))
     }
 }

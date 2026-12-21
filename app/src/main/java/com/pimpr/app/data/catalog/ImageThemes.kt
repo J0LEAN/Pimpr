@@ -92,9 +92,6 @@ object ImageThemes {
         return (0xFF shl 24) or ch(16) or ch(8) or ch(0)
     }
 
-    /** Thèmes qui passent tour à tour « à la une » de la bibliothèque. */
-    private val spotlight = setOf("sakura", "papillons", "vague", "pixel-crepuscule", "nebuleuse", "nympheas", "chatons", "montagne", "rubans", "fuji", "edo-nuit", "herbier")
-
     /** Icônes dessinées d'un kit, et les pictogrammes qu'elles remplacent (outils du téléphone et leurs équivalents Google). */
     val kitIcons: Map<String, List<String>> = mapOf(
         "call" to listOf("call"),
@@ -224,7 +221,7 @@ object ImageThemes {
             id = r.id, name = r.name, tagline = r.tagline, category = r.category,
             home = home, lock = lock, iconPack = pack.id,
             widgets = all.mapIndexed { i, d -> d.copy(id = "tpl-${r.id}-$i") },
-            lightText = r.dark, clockFont = r.font, featured = r.featured || r.id in spotlight,
+            lightText = r.dark, clockFont = r.font, featured = r.featured,
             tags = r.tags.split(' ').filter { it.isNotBlank() },
             lockLightText = r.lockLight, ink = on2.takeIf { lum(it) < 0.4f } ?: rgb(0x2A2A2C),
             credit = if (r.kit) r.credit else "Images : ${r.credit}. Domaine public ou CC0.",

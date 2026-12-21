@@ -223,6 +223,11 @@ def main():
         for part in open(CREDITS).read().split("\n## ")[1:]:
             name, body = part.split("\n\n", 1)
             old_credits[name] = body.rstrip("\n") + "\n"
+    # Un thème retiré du catalogue emporte ses images.
+    kept = tuple("th_" + s["id"].replace("-", "_") + "_" for s in THEMES)
+    for old in glob.glob(os.path.join(RAW, "th_*")):
+        if not os.path.basename(old).startswith(kept):
+            os.remove(old)
     rows, credits, total = [], [], 0
     for n, spec in enumerate(THEMES):
         d = os.path.join(SRC, spec.get("dir", spec["id"]))
@@ -333,9 +338,8 @@ def main():
         f.write("@Suppress(\"unused\")\nprivate val keepImports = listOf<Any>(ShapeKind.ROUNDED, TileShape.SQUIRCLE)\n\n")
         f.write("internal val ImageThemeRows: List<ImageThemeRow> = listOf(\n" + "".join(rows) + ")\n")
     with open(CREDITS, "w") as f:
-        f.write("# Images des thèmes\n\nLes images embarquées sont dans le domaine public ou sous licence CC0, sauf celles des thèmes "
-                "signalés ci-dessous comme créés avec Gemini. "
-                "Elles ont été recadrées, et parfois floutées ou teintées pour servir de fond d'accueil.\n")
+        f.write("# Images des thèmes\n\nD'où viennent les images embarquées, thème par thème. "
+                "Elles ont été recadrées, et parfois teintées.\n")
         for name, body in credits:
             f.write(f"\n## {name}\n\n{body}")
     print(f"{len(rows)} thèmes, {total / 1e6:.1f} Mo d'images")

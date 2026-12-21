@@ -1,18 +1,14 @@
 # Crédits et licences des éléments tiers
 
-Pimpr embarque quelques éléments créés par d'autres : des images du domaine public ou créées
-avec Gemini pour les thèmes, des pictogrammes, des logos d'applis et des polices. Les tuiles d'icônes, les
-widgets et les thèmes « dessinés » sont produits par le code de l'app.
+Pimpr embarque quelques éléments créés par d'autres : des images créées avec Gemini pour les
+thèmes, des pictogrammes, des logos d'applis et des polices. Les tuiles des packs d'icônes
+indépendants et les widgets sont dessinés par le code de l'app.
 
 ## Images des thèmes
 
-Les fonds d'écran et les images de widgets des thèmes (`app/src/main/res/raw/th_*.webp`)
-viennent de collections en accès ouvert : musées (The Met, Art Institute of Chicago,
-Rijksmuseum, Cleveland Museum of Art…), NASA, agences fédérales américaines, Wikimedia
-Commons, OpenGameArt et Kenney. Elles sont dans le domaine public ou sous licence CC0, sauf
-celles du thème Cerise, créées avec Gemini (l'IA de Google).
-Elles ont été recadrées, et floutées ou teintées pour les fonds d'accueil. La liste complète,
-image par image, avec auteur et source, est dans [docs/CREDITS-IMAGES.md](docs/CREDITS-IMAGES.md).
+Les fonds d'écran, les textures, les icônes et les images de widgets du thème Cerise
+(`app/src/main/res/raw/th_cerise_*.webp`) ont été créés avec Gemini, l'IA de Google, puis
+recadrés. Le détail par thème est dans [docs/CREDITS-IMAGES.md](docs/CREDITS-IMAGES.md).
 
 ## Logos d'applis
 

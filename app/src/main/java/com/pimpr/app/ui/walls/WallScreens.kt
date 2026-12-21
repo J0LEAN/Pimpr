@@ -83,11 +83,11 @@ import com.pimpr.app.ui.studio.Thumb
 /** Un fond d'écran du catalogue, rattaché au thème dont il vient. */
 data class Wall(val id: String, val name: String, val spec: WallpaperSpec, val category: ThemeCategory, val themeId: String)
 
-/** Tous les fonds des thèmes : l'image du thème, et pour les thèmes dessinés la variante d'accueil aussi. */
+/** Tous les fonds des thèmes : celui du verrouillage, puis celui de l'accueil s'il est différent. */
 fun wallsOf(themes: List<Theme>): List<Wall> = themes.flatMap { t ->
     listOfNotNull(
         Wall("${t.id}-lock", t.name, t.lock, t.category, t.id),
-        Wall("${t.id}-home", "${t.name} (accueil)", t.home, t.category, t.id).takeIf { t.home != t.lock && t.home.image == null },
+        Wall("${t.id}-home", "${t.name} (accueil)", t.home, t.category, t.id).takeIf { t.home != t.lock },
     )
 }
 
@@ -166,7 +166,8 @@ fun WallpapersScreen(
                 }
                 val scope = category?.name ?: "ALL"
                 val current = ThemeCategory.entries.firstOrNull { it.name == rotation }?.label ?: "tout le catalogue"
-                com.pimpr.app.ui.components.SwitchRow(
+                // Changer de fond chaque jour n'a de sens qu'avec assez de fonds ; s'il tourne déjà, on peut toujours l'arrêter.
+                if (walls.size >= 7 || rotation != null) com.pimpr.app.ui.components.SwitchRow(
                     "Un nouveau fond chaque jour", rotation != null, { on -> onRotation(if (on) scope else null) },
                     Modifier.padding(top = 10.dp).clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surface).padding(vertical = 6.dp),
                     hint = if (rotation != null) "Pioché dans : $current" else "Choisis d'abord une catégorie ci-dessous, ou laisse « Tous »",
@@ -174,7 +175,7 @@ fun WallpapersScreen(
             }
         }
         item(span = { GridItemSpan(3) }) {
-            ChoiceRow(listOf<Pair<ThemeCategory?, String>>(null to "Tous") + categories.map { it to it.label }, category, { category = it }, Modifier.padding(vertical = 6.dp), edge = 0.dp)
+            if (categories.size > 1) ChoiceRow(listOf<Pair<ThemeCategory?, String>>(null to "Tous") + categories.map { it to it.label }, category, { category = it }, Modifier.padding(vertical = 6.dp), edge = 0.dp)
         }
         items(shown, key = { it.id }) { wall ->
             WallpaperBox(
