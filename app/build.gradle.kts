@@ -32,6 +32,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Version d'essai du lanceur : elle s'installe à côté de Pimpr, sans le remplacer.
+            applicationIdSuffix = ".lanceur"
+            versionNameSuffix = "-lanceur"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

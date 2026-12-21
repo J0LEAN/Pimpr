@@ -48,6 +48,8 @@ import com.pimpr.app.data.InstalledApps
 import com.pimpr.app.data.MediaFiles
 import com.pimpr.app.data.catalog.IconPacks
 import com.pimpr.app.data.catalog.Themes
+import com.pimpr.app.launcher.HomeRole
+import com.pimpr.app.launcher.rememberBecomeHome
 import com.pimpr.app.model.Background
 import com.pimpr.app.model.BackgroundKind
 import com.pimpr.app.model.BatteryContent
@@ -405,7 +407,7 @@ private fun allowExactAlarms(context: Context) {
 private fun pin(context: Context, design: WidgetDesign) {
     if (!Pinner.pinWidget(context, design)) {
         toast(context, "Ajoute un widget Pimpr ${design.size.cols} × ${design.size.rows} depuis ton écran d'accueil, puis choisis ce design")
-    }
+    } else if (HomeRole.isHeld(context)) toast(context, "Ajouté à ton écran d'accueil")
 }
 
 @Composable
@@ -574,6 +576,8 @@ private fun SettingsRoute(services: Services) {
         city = place?.name, onPickCity = { picking = true },
         exactAlarms = exact, onAllowExactAlarms = { allowExactAlarms(context) },
         version = BuildConfig.VERSION_NAME,
+        launcher = remember(resumes) { HomeRole.isHeld(context) },
+        onBecomeLauncher = rememberBecomeHome(), onLeaveLauncher = { HomeRole.openChooser(context) },
     )
     if (picking) {
         CitySheet(

@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.pimpr.app.data.ThemeMode
+import com.pimpr.app.launcher.LauncherIntro
 import com.pimpr.app.ui.PimprRoot
 import com.pimpr.app.ui.theme.PimprTheme
 import com.pimpr.app.widget.Schedules
@@ -45,6 +46,7 @@ class MainActivity : ComponentActivity() {
             }
             PimprTheme(dark) {
                 PimprRoot(services, pendingEdit) { pendingEdit = null }
+                LauncherIntro()
             }
         }
     }

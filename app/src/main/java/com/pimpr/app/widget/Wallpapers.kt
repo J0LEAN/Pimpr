@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
 import android.view.WindowManager
+import com.pimpr.app.services
 import com.pimpr.app.ui.library.WallpaperTarget
 
 /** Pose les fonds d'écran, que la demande vienne de l'appli ou d'un changement automatique. */
@@ -28,6 +29,8 @@ object Wallpapers {
         // setBitmap renvoie 0, sans erreur, quand le téléphone refuse le fond.
         fun put(lock: Boolean, flag: Int) = check(manager.setBitmap(render(lock, w, h), null, true, flag) != 0) { "fond refusé" }
         if (target != WallpaperTarget.LOCK) put(false, WallpaperManager.FLAG_SYSTEM)
+        // Le fond vient d'être posé sur le téléphone : le lanceur le montre au lieu du sien.
+        if (target != WallpaperTarget.LOCK) context.services.launcher.setPhoneWallpaper(true)
         if (target != WallpaperTarget.HOME) put(true, WallpaperManager.FLAG_LOCK)
     }
 }

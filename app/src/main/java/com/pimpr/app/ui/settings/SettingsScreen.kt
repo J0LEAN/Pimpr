@@ -37,9 +37,28 @@ fun SettingsScreen(
     version: String,
     modifier: Modifier = Modifier,
     bottomPadding: Dp = 110.dp,
+    /** Pimpr est l'écran d'accueil du téléphone. */
+    launcher: Boolean = false,
+    onBecomeLauncher: () -> Unit = {},
+    onLeaveLauncher: () -> Unit = {},
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(top = 18.dp, bottom = bottomPadding)) {
         Text("Réglages", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)
+
+        SectionTitle("Écran d'accueil (essai)", Modifier.padding(top = 26.dp, bottom = 10.dp))
+        Card {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text("Pimpr comme lanceur", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        if (launcher) "Activé. Pour l'arrêter, choisis ton ancien écran d'accueil dans la liste du téléphone."
+                        else "Toutes tes applis prennent les icônes du thème. Ton écran d'accueil actuel reste intact.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (launcher) SoftButton("Arrêter", onLeaveLauncher) else SoftButton("Essayer", onBecomeLauncher)
+            }
+        }
 
         SectionTitle("Apparence de l'app", Modifier.padding(top = 26.dp, bottom = 10.dp))
         ChoiceRow(listOf(ThemeMode.SYSTEM to "Comme le téléphone", ThemeMode.LIGHT to "Claire", ThemeMode.DARK to "Sombre"), mode, onMode)

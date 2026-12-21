@@ -26,6 +26,12 @@ veut le changer.
 les trois widgets phares, puis les icônes. Android demande de confirmer chaque widget et
 chaque icône, c'est lui qui les pose.
 
+**Lanceur (essai).** Pimpr peut devenir l'écran d'accueil du téléphone : toutes les applis
+prennent les icônes du thème, sans rien poser à la main. On l'active et on l'arrête dans
+Réglages. Sur cette branche, l'APK de test s'appelle « Pimpr Lanceur » et s'installe à côté
+de Pimpr. Pas encore gérés : les widgets des autres applis, les pastilles de notification,
+les dossiers, le glisser-déposer et les raccourcis que d'autres applis veulent épingler.
+
 **Packs d'icônes.** Deux packs, tous deux tirés de Cerise. Le pack principal
 a ses propres tuiles et 16 icônes dessinées pour lui ; la version « illustrée » taille ses
 tuiles dans les images du thème. On choisit un pack, on coche ses applis, et Pimpr pose les

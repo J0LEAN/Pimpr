@@ -13,6 +13,8 @@ import androidx.core.graphics.drawable.IconCompat
 import com.pimpr.app.data.AppEntry
 import com.pimpr.app.data.IconBinding
 import com.pimpr.app.data.PimprJson
+import com.pimpr.app.launcher.HomeRole
+import com.pimpr.app.launcher.LaunchApps
 import com.pimpr.app.model.IconPack
 import com.pimpr.app.model.TileShape
 import com.pimpr.app.model.VideoContent
@@ -37,6 +39,11 @@ object Pinner {
         )
 
     fun pinWidget(context: Context, design: WidgetDesign): Boolean {
+        if (HomeRole.isHeld(context)) {
+            // Pimpr est l'écran d'accueil : pas besoin de demander à un autre lanceur.
+            context.services.launcher.addWidget(design)
+            return true
+        }
         val mgr = AppWidgetManager.getInstance(context)
         if (!mgr.isRequestPinAppWidgetSupported) return false
         val provider = ComponentName(context, WidgetUpdater.providers.getValue(design.size))
@@ -56,8 +63,17 @@ object Pinner {
 
     private fun subject(app: AppEntry, index: Int) = IconSubject(app.glyph, app.label, if (app.glyph == null) app.icon else null, index)
 
+    /** Quand Pimpr est l'écran d'accueil, l'icône y va directement. Renvoie faux si ce n'est pas le cas. */
+    private fun addToOwnHome(context: Context, app: AppEntry): Boolean {
+        if (!HomeRole.isHeld(context)) return false
+        val component = context.packageManager.getLaunchIntentForPackage(app.pkg)?.component ?: return false
+        context.services.launcher.addApp(LaunchApps.keyOf(context, component))
+        return true
+    }
+
     /** Raccourci classique : fonctionne partout, mais certains launchers y ajoutent une pastille Pimpr. */
     fun pinShortcut(context: Context, app: AppEntry, pack: IconPack, index: Int): Boolean {
+        if (addToOwnHome(context, app)) return true
         if (!ShortcutManagerCompat.isRequestPinShortcutSupported(context)) return false
         val launch = context.packageManager.getLaunchIntentForPackage(app.pkg) ?: return false
         val size = (108 * context.resources.displayMetrics.density).toInt().coerceAtMost(432)
@@ -76,6 +92,7 @@ object Pinner {
 
     /** Widget 1 × 1 : garde exactement la forme du pack, sans pastille. */
     fun pinIconWidget(context: Context, app: AppEntry, pack: IconPack, index: Int): Boolean {
+        if (addToOwnHome(context, app)) return true
         val mgr = AppWidgetManager.getInstance(context)
         if (!mgr.isRequestPinAppWidgetSupported) return false
         val binding = IconBinding(app.pkg, app.label, pack.id, app.glyph, index)

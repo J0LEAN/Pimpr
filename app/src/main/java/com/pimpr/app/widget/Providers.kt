@@ -72,6 +72,7 @@ class MediaKeyReceiver : BroadcastReceiver() {
             // Le lecteur met un instant à changer d'état : on attend avant de redessiner le bouton lecture/pause.
             kotlinx.coroutines.delay(700)
             WidgetUpdater.update(context, id)
+            context.services.launcher.refreshWidgets()
         }
     }
 

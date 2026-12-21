@@ -235,6 +235,13 @@ object AppGlyphs {
         "bike" to "directions_bike", "vélo" to "directions_bike", "timer" to "timer",
     )
 
+    /**
+     * Pour le lanceur, qui habille toutes les applis d'un coup : deviner d'après le nom reste réservé aux
+     * outils du téléphone. Ailleurs, une appli inconnue garde son propre logo plutôt qu'un dessin trompeur.
+     */
+    fun launcherGlyph(pkg: String, label: String, system: Boolean): String? =
+        brands[pkg]?.let { "b_$it" } ?: exact[pkg] ?: if (system) glyphFor(pkg, label) else null
+
     fun glyphFor(pkg: String, label: String): String? {
         brands[pkg]?.let { return "b_$it" }
         exact[pkg]?.let { return it }
