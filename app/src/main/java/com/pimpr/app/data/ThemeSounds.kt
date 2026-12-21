@@ -40,9 +40,21 @@ object ThemeSounds {
     private fun currentUri(context: Context, kind: SoundKind): Uri? =
         runCatching { RingtoneManager.getActualDefaultRingtoneUri(context, kind.type) }.getOrNull()
 
+    /** Un son refait dans une nouvelle version de l'appli change de taille : l'ancienne copie n'est alors plus reprise. */
+    private fun key(context: Context, theme: Theme, kind: SoundKind): String {
+        val size = runCatching { context.resources.openRawResourceFd(rawId(context, theme, kind)).use { it.length } }.getOrDefault(0L)
+        return "${kind.name}_$size"
+    }
+
+    /** Les sons du téléphone que Pimpr a remplacés et que l'on peut remettre, quel que soit le thème. */
+    fun replaced(context: Context): Set<SoundKind> = SoundKind.entries.filter { kind ->
+        val prefs = context.services.prefs
+        prefs.previousSound(kind.name) != null && currentUri(context, kind)?.let { prefs.isOurSound(plain(it)) } == true
+    }.toSet()
+
     /** Les sons de ce thème qui sont en service sur le téléphone. */
     fun active(context: Context, theme: Theme): Set<SoundKind> = SoundKind.entries.filter { kind ->
-        val ours = context.services.prefs.soundUri(theme.id, kind.name) ?: return@filter false
+        val ours = context.services.prefs.soundUri(theme.id, key(context, theme, kind)) ?: return@filter false
         currentUri(context, kind)?.let(::plain) == plain(Uri.parse(ours))
     }.toSet()
 
@@ -58,7 +70,7 @@ object ThemeSounds {
         check(Build.VERSION.SDK_INT >= 29)
         val resolver = context.contentResolver
         val prefs = context.services.prefs
-        prefs.soundUri(theme.id, kind.name)?.let(Uri::parse)?.let { known ->
+        prefs.soundUri(theme.id, key(context, theme, kind))?.let(Uri::parse)?.let { known ->
             if (runCatching { resolver.openFileDescriptor(known, "r")?.use { true } }.getOrNull() == true) return known
         }
         val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
@@ -82,7 +94,7 @@ object ThemeSounds {
             throw e
         }
         val stable = ContentUris.withAppendedId(collection, ContentUris.parseId(uri))
-        prefs.setSoundUri(theme.id, kind.name, stable.toString())
+        prefs.setSoundUri(theme.id, key(context, theme, kind), stable.toString())
         return stable
     }
 

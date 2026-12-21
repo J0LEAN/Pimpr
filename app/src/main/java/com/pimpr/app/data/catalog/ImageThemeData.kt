@@ -23,6 +23,6 @@ internal val ImageThemeRows: List<ImageThemeRow> = listOf(
             WallRow("Coupe", "lock", "home", "", "", dim = 1.0f),
             WallRow("Nœud", "lock2", "home", "", "", dim = 1.0f),
             WallRow("Satin", "lock3", "home3", "", "", dim = 0.35f),
-        ), sounds = true, featured = true,
+        ), featured = true,
     ),
 )

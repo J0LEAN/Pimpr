@@ -98,11 +98,12 @@ fun ThemeExtrasRoute(services: Services, theme: Theme, onPlaceWall: (index: Int,
     fun shown() = mine?.let { ThemeWallAuto.slot(it, theme.walls.size, System.currentTimeMillis(), ZoneId.systemDefault(), place).index } ?: 0
     fun rebased() = base().copy(index = shown(), since = ThemeWallAuto.today())
 
-    val soundsOn = remember(checks) { ThemeSounds.active(context, theme) }
+    val soundsOn = remember(checks) { if (theme.sounds) ThemeSounds.active(context, theme) else emptySet() }
+    val replaced = remember(checks) { ThemeSounds.replaced(context) }
     val state = ThemeExtrasState(
         walls = mine, wallIndex = shown(), city = place?.name,
         soundsSupported = ThemeSounds.supported, soundsAllowed = remember(checks) { ThemeSounds.allowed(context) },
-        soundsOn = soundsOn, soundsToRestore = soundsOn.any { services.prefs.previousSound(it.name) != null },
+        soundsOn = soundsOn, soundsToRestore = replaced.isNotEmpty(),
         playing = player?.first, designs = designs, undressed = undressed.map { it.id }.toSet(),
     )
 
@@ -123,7 +124,7 @@ fun ThemeExtrasRoute(services: Services, theme: Theme, onPlaceWall: (index: Int,
         onAllowSounds = ::askPermission,
         onRestoreSounds = {
             if (!ThemeSounds.allowed(context)) askPermission() else scope.launch {
-                val ok = withContext(Dispatchers.IO) { soundsOn.map { ThemeSounds.restore(context, it) }.all { it } }
+                val ok = withContext(Dispatchers.IO) { replaced.map { ThemeSounds.restore(context, it) }.all { it } }
                 checks++
                 toast(if (ok) "Tes sons d'avant sont de retour" else "Ce téléphone refuse le changement de son")
             }
