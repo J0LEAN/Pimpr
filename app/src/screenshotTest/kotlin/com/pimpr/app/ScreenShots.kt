@@ -30,6 +30,8 @@ import com.pimpr.app.ui.defaultDesign
 import com.pimpr.app.ui.icons.IconMode
 import com.pimpr.app.ui.icons.IconPackDetailScreen
 import com.pimpr.app.ui.icons.IconPacksScreen
+import com.pimpr.app.ui.icons.IconScope
+import com.pimpr.app.ui.library.InstallSteps
 import com.pimpr.app.ui.library.LibraryScreen
 import com.pimpr.app.ui.library.ThemeDetailScreen
 import com.pimpr.app.ui.settings.SettingsScreen
@@ -63,6 +65,8 @@ private val sampleApps = listOf(
     "com.android.messaging" to "Messages", "com.spotify.music" to "Spotify", "com.acme.yoga" to "Yoga du matin",
 ).map { (pkg, label) -> AppEntry(pkg, label, null, AppGlyphs.glyphFor(pkg, label)) }
 
+private val drawnPkgs = sampleApps.filter { IconPacks.get("t-cerise").hasDrawn(it.glyph) }.map { it.pkg }.toSet()
+
 private val myDesigns get() = listOf(
     W[0].copy(id = "a"), W[1].copy(id = "b"), W[2].copy(id = "c"), W[8].copy(id = "d"),
 )
@@ -88,9 +92,22 @@ fun ThemeDetail() = Shot {
 @PreviewTest @Preview(widthDp = 412, heightDp = 915) @Composable
 fun IconPacksList() = Shot(tab = "icons") { IconPacksScreen(IconPacks.all, {}) }
 
-@PreviewTest @Preview(widthDp = 412, heightDp = 1100) @Composable
+@PreviewTest @Preview(widthDp = 412, heightDp = 1250) @Composable
 fun IconPackDetail() = Shot {
-    IconPackDetailScreen(IconPacks.get("t-cerise"), sampleApps, setOf("com.android.camera", "com.instagram.android", "com.spotify.music"), IconMode.WIDGET, null, {}, {}, {}, {}, {}, {}, {})
+    IconPackDetailScreen(IconPacks.get("t-cerise"), sampleApps, drawnPkgs, IconMode.WIDGET, null, {}, {}, { _, _ -> }, {}, {}, {}, {}, scope = IconScope.DRAWN)
+}
+
+@PreviewTest @Preview(widthDp = 412, heightDp = 1420) @Composable
+fun IconPackAllApps() = Shot {
+    IconPackDetailScreen(IconPacks.get("t-cerise"), sampleApps, drawnPkgs + "com.instagram.android", IconMode.WIDGET, null, {}, {}, { _, _ -> }, {}, {}, {}, {}, scope = IconScope.ALL)
+}
+
+@PreviewTest @Preview(widthDp = 412, heightDp = 760) @Composable
+fun InstallSheet() = Shot {
+    val t = Themes.all[0]
+    Box(Modifier.background(MaterialTheme.colorScheme.surface).padding(top = 24.dp)) {
+        InstallSteps(t, IconPacks.get(t.iconPack), t.widgets.take(3), 0, false, true, false, {}, {}, {})
+    }
 }
 
 @PreviewTest @Preview(widthDp = 412, heightDp = 1300) @Composable

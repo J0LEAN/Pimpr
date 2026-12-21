@@ -26,8 +26,10 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +51,7 @@ import com.pimpr.app.ui.components.ThemePhone
 import com.pimpr.app.ui.components.TopBar
 import com.pimpr.app.ui.components.WallpaperBox
 import com.pimpr.app.ui.components.WidgetView
+import com.pimpr.app.ui.icons.IconScope
 
 enum class WallpaperTarget(val label: String, val hint: String) {
     BOTH("Accueil et verrouillage", "Chaque écran reçoit son fond"),
@@ -69,16 +72,18 @@ fun ThemeDetailScreen(
     onAddWidget: (WidgetDesign) -> Unit,
     onOpenWidget: (WidgetDesign) -> Unit,
     onTag: (String) -> Unit,
-    onOpenPack: () -> Unit,
+    onOpenPack: (IconScope?) -> Unit,
     modifier: Modifier = Modifier,
     applying: Boolean = false,
+    /** Fonds déjà posés depuis cet écran. */
+    homeDone: Boolean = false,
+    lockDone: Boolean = false,
     /** Ouvre la variante illustrée du pack, quand le thème en a une. */
     onOpenPhotoPack: (() -> Unit)? = null,
 ) {
     var choosing by remember { mutableStateOf(false) }
-    var installing by remember { mutableStateOf(false) }
-    var wallDone by remember { mutableStateOf(false) }
-    var pinned by remember { mutableStateOf(0) }
+    var installing by rememberSaveable { mutableStateOf(false) }
+    var pinned by rememberSaveable { mutableIntStateOf(0) }
     val lead = remember(theme.id) { theme.widgets.take(3) }
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(bottom = 120.dp)) {
@@ -115,10 +120,10 @@ fun ThemeDetailScreen(
             }
 
             Spacer(Modifier.height(28.dp))
-            SectionTitle("Icônes", action = "Voir le pack", onAction = onOpenPack)
+            SectionTitle("Icônes", action = "Voir le pack", onAction = { onOpenPack(null) })
             Row(
                 Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surface).clickable(role = Role.Button, onClick = onOpenPack).padding(16.dp),
+                    .background(MaterialTheme.colorScheme.surface).clickable(role = Role.Button) { onOpenPack(null) }.padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 WallpaperBox(theme.home, Modifier.width(150.dp).height(64.dp).clip(RoundedCornerShape(20.dp))) {
@@ -163,23 +168,11 @@ fun ThemeDetailScreen(
 
     if (installing) {
         ModalBottomSheet(onDismissRequest = { installing = false }, containerColor = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Installer « ${theme.name} »", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
-                Text(
-                    "Trois étapes, dans l'ordre que tu veux. Android demande de confirmer chaque widget et chaque icône : c'est lui qui les pose.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                InstallStep(
-                    1, "Fond d'écran", if (applying) "Application en cours…" else if (wallDone) "Posé sur l'accueil et le verrouillage" else "Accueil et verrouillage",
-                    if (wallDone) "Refaire" else "Appliquer", done = wallDone, enabled = !applying,
-                ) { wallDone = true; onApplyWallpaper(WallpaperTarget.BOTH) }
-                val next = lead.getOrNull(pinned % lead.size.coerceAtLeast(1))
-                InstallStep(
-                    2, "Widgets", if (pinned >= lead.size) "Les ${lead.size} widgets phares ont été proposés" else "À venir : ${next?.name.orEmpty()}",
-                    if (pinned >= lead.size) "Encore" else "Ajouter ${pinned + 1}/${lead.size}", done = pinned >= lead.size,
-                ) { next?.let(onAddWidget); pinned = if (pinned >= lead.size) 1 else pinned + 1 }
-                InstallStep(3, "Icônes", "Pack ${pack.name} : choisis tes applis", "Choisir", done = false) { installing = false; onOpenPack() }
-            }
+            InstallSteps(
+                theme, pack, lead, pinned, applying, homeDone, lockDone, onApplyWallpaper,
+                onAddNext = { d -> onAddWidget(d); pinned = if (pinned >= lead.size) 1 else pinned + 1 },
+                onOpenPack = onOpenPack,
+            )
         }
     }
 
@@ -205,14 +198,84 @@ fun ThemeDetailScreen(
     }
 }
 
+/** Le contenu de la feuille « Installer le thème » : les deux écrans, les widgets, puis les icônes. */
 @Composable
-private fun InstallStep(number: Int, title: String, detail: String, action: String, done: Boolean, enabled: Boolean = true, onAction: () -> Unit) {
+fun InstallSteps(
+    theme: Theme, pack: IconPack, lead: List<WidgetDesign>, pinned: Int,
+    applying: Boolean, homeDone: Boolean, lockDone: Boolean,
+    onApplyWallpaper: (WallpaperTarget) -> Unit, onAddNext: (WidgetDesign) -> Unit, onOpenPack: (IconScope?) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Installer « ${theme.name} »", style = MaterialTheme.typography.headlineSmall, color = scheme.onSurface)
+        Text(
+            "Dans l'ordre que tu veux. Android demande de confirmer chaque widget et chaque icône : c'est lui qui les pose.",
+            style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+        )
+        fun wallState(done: Boolean, hint: String) = if (applying) "Application en cours…" else if (done) "Fond posé" else hint
+        InstallStep(
+            1, "Écran d'accueil", wallState(homeDone, "Le fond derrière tes applis"), if (homeDone) "Refaire" else "Appliquer", done = homeDone, enabled = !applying,
+            preview = { WallpaperBox(theme.home, Modifier.width(40.dp).height(72.dp).clip(RoundedCornerShape(12.dp))) },
+        ) { onApplyWallpaper(WallpaperTarget.HOME) }
+        InstallStep(
+            2, "Écran de verrouillage", wallState(lockDone, "Le fond derrière l'heure"), if (lockDone) "Refaire" else "Appliquer", done = lockDone, enabled = !applying,
+            preview = { WallpaperBox(theme.lock, Modifier.width(40.dp).height(72.dp).clip(RoundedCornerShape(12.dp))) },
+        ) { onApplyWallpaper(WallpaperTarget.LOCK) }
+        val next = lead.getOrNull(pinned % lead.size.coerceAtLeast(1))
+        InstallStep(
+            3, "Widgets de l'accueil", if (pinned >= lead.size) "Les ${lead.size} widgets phares ont été proposés" else "À venir : ${next?.name.orEmpty()}",
+            if (pinned >= lead.size) "Encore" else "Ajouter ${pinned + 1}/${lead.size}", done = pinned >= lead.size,
+        ) { next?.let(onAddNext) }
+        if (pack.art.isEmpty()) {
+            InstallStep(4, "Icônes", "Pack ${pack.name} : choisis tes applis", "Choisir", done = false) { onOpenPack(null) }
+        } else {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(scheme.surfaceVariant).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StepBadge(4, done = false)
+                    Text("Icônes", Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
+                }
+                val logos = IconPacks.showcase.filterNot(pack::hasDrawn)
+                IconScopeRow(pack, pack.drawn.take(3), "Seulement les icônes créées", "Les applis dessinées pour ce thème") { onOpenPack(IconScope.DRAWN) }
+                IconScopeRow(pack, pack.drawn.take(1) + logos.take(2), "Toutes mes applis", "Le fond du thème derrière les logos que tu choisis") { onOpenPack(IconScope.ALL) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IconScopeRow(pack: IconPack, glyphs: List<String>, title: String, detail: String, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(scheme.surface).clickable(role = Role.Button, onClick = onClick).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            glyphs.forEachIndexed { i, g -> IconView(pack, IconSubject(glyph = g, index = i), size = 34.dp) }
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        }
+        PimprIcon("chevron_right", tint = scheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun StepBadge(number: Int, done: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Box(Modifier.width(36.dp).height(36.dp).clip(RoundedCornerShape(50)).background(if (done) scheme.primary else scheme.surface), contentAlignment = Alignment.Center) {
+        if (done) PimprIcon("check", tint = scheme.onPrimary, size = 20.dp)
+        else Text("$number", style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
+    }
+}
+
+@Composable
+private fun InstallStep(number: Int, title: String, detail: String, action: String, done: Boolean, enabled: Boolean = true, preview: @Composable () -> Unit = {}, onAction: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(scheme.surfaceVariant).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(36.dp).height(36.dp).clip(RoundedCornerShape(50)).background(if (done) scheme.primary else scheme.surface), contentAlignment = Alignment.Center) {
-            if (done) PimprIcon("check", tint = scheme.onPrimary, size = 20.dp)
-            else Text("$number", style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
-        }
+        StepBadge(number, done)
+        Spacer(Modifier.width(10.dp))
+        preview()
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)

@@ -75,4 +75,10 @@ data class IconPack(
     val tiles: List<String> = emptyList(),
     /** Icônes entièrement dessinées : nom de pictogramme vers image. Elles remplacent tuile et pictogramme. */
     val art: Map<String, String> = emptyMap(),
-)
+) {
+    /** Vrai si le pack a une icône entièrement dessinée pour ce pictogramme. */
+    fun hasDrawn(glyph: String?): Boolean = glyph != null && glyph in art
+
+    /** Un pictogramme par icône dessinée, pour les aperçus. */
+    val drawn: List<String> get() = art.entries.distinctBy { it.value }.map { it.key }
+}
