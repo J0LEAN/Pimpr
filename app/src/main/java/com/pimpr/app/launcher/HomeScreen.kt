@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -76,6 +77,7 @@ import androidx.compose.ui.unit.min
 import com.pimpr.app.data.catalog.IconPacks
 import com.pimpr.app.model.IconPack
 import com.pimpr.app.model.Theme
+import com.pimpr.app.model.WallpaperSpec
 import com.pimpr.app.model.WidgetDesign
 import com.pimpr.app.render.WallpaperPainter
 import com.pimpr.app.ui.components.DuskButton
@@ -98,6 +100,8 @@ class HomeActions(
     val onPhoneWallpaper: (Boolean) -> Unit = {},
     val onReset: () -> Unit = {},
     val onLeave: () -> Unit = {},
+    /** Ton des icônes de la barre du haut et des boutons du bas. */
+    val onBars: (WallTone) -> Unit = {},
     val hasLog: () -> Boolean = { false },
     val onShareLog: () -> Unit = {},
 )
@@ -113,6 +117,8 @@ private sealed interface Menu {
 fun HomeScreen(
     theme: Theme, apps: List<LaunchApp>, originalIcon: (LaunchApp) -> Drawable?, layout: HomeLayout, designs: List<WidgetDesign>,
     phoneWallpaper: Boolean, homePresses: Int, actions: HomeActions, initialDrawer: Boolean = false,
+    /** Fond imposé (captures d'écran) ; null = celui du moment. */
+    wall: WallpaperSpec? = null,
 ) {
     val pack = remember(theme) { IconPacks.get(theme.iconPack) }
     val byKey = remember(apps) { apps.associateBy { it.key } }
@@ -139,9 +145,17 @@ fun HomeScreen(
                 }
             },
     ) {
-        if (!phoneWallpaper) ThemeWallpaper(theme)
-        // Sur le fond du téléphone, inconnu, un texte clair ombré se lit partout.
-        val ink = if (phoneWallpaper || theme.lightText) Color.White else Color(theme.ink)
+        val tone = if (phoneWallpaper) rememberPhoneTone(theme.ink) else {
+            val spec = wall ?: currentWall(theme)
+            ThemeWallpaper(theme, spec)
+            rememberThemeTone(theme, spec)
+        }
+        val ink = if (tone.lightText) Color.White else Color(theme.ink)
+        // Le tiroir ouvert couvre l'écran de papier clair ou foncé : l'heure et la batterie suivent son ton.
+        val drawerUp by remember { derivedStateOf { drawer.progress > 0.5f } }
+        val drawerTone = remember(theme) { WallTone(theme.style?.second?.let { WallTone.luminance(it.text) > 0.4f } ?: false) }
+        val bars = if (drawerUp) drawerTone else tone
+        LaunchedEffect(bars) { actions.onBars(bars) }
 
         BoxWithConstraints(
             // L'accueil s'efface pendant que le tiroir monte ; seul le dessin change, rien n'est recalculé.
@@ -185,7 +199,7 @@ fun HomeScreen(
                             val design = byDesign[p.item.design]
                             if (app != null) {
                                 AppCell(
-                                    app, pack, originalIcon, icon, ink, shadow = ink == Color.White, modifier = place,
+                                    app, pack, originalIcon, icon, ink, halo = true, modifier = place,
                                     onClick = { options -> if (!dropOn(p.item)) actions.onLaunch(app, options) },
                                     onLongClick = { menu = Menu.App(app, p.item) },
                                 )
@@ -205,12 +219,12 @@ fun HomeScreen(
                 }
                 Row(
                     Modifier.fillMaxWidth().height(dockHeight).padding(horizontal = EDGE, vertical = 4.dp).clip(RoundedCornerShape(30.dp))
-                        .background(Color.White.copy(alpha = if (theme.lightText) 0.22f else 0.36f)),
+                        .background(Color.White.copy(alpha = if (tone.lightText) 0.22f else 0.36f)),
                     horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
                 ) {
                     layout.dock.mapNotNull { byKey[it] }.forEach { app ->
                         AppCell(
-                            app, pack, originalIcon, min(icon, dockHeight - 22.dp), ink, shadow = false, label = false, modifier = Modifier.weight(1f).fillMaxHeight(),
+                            app, pack, originalIcon, min(icon, dockHeight - 22.dp), ink, halo = false, label = false, modifier = Modifier.weight(1f).fillMaxHeight(),
                             onClick = { options -> if (moving == null) actions.onLaunch(app, options) }, onLongClick = { menu = Menu.App(app, null) },
                         )
                     }
@@ -246,11 +260,16 @@ fun HomeScreen(
 private val EDGE = 10.dp
 private val PAGER_FOOT = 22.dp
 
+/** Le fond du thème à cet instant : il peut changer le soir ou chaque jour. */
 @Composable
-private fun ThemeWallpaper(theme: Theme) {
+private fun currentWall(theme: Theme): WallpaperSpec {
     val context = LocalContext.current
     val minute = tickingNow() / 60_000L
-    val spec = remember(theme, minute) { if (context.applicationContext is com.pimpr.app.PimprApp) ThemeWallAuto.specNow(context, theme, lock = false) else theme.home }
+    return remember(theme, minute) { if (context.applicationContext is com.pimpr.app.PimprApp) ThemeWallAuto.specNow(context, theme, lock = false) else theme.home }
+}
+
+@Composable
+private fun ThemeWallpaper(theme: Theme, spec: WallpaperSpec) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(theme.home.colors.last()))) {
         val image = rememberRendered(spec, constraints.maxWidth, constraints.maxHeight) { WallpaperPainter.render(spec, constraints.maxWidth, constraints.maxHeight) }
         if (image != null) Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -270,7 +289,7 @@ private fun WidgetCell(design: WidgetDesign, width: Dp, height: Dp, modifier: Mo
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AppCell(
-    app: LaunchApp, pack: IconPack, originalIcon: (LaunchApp) -> Drawable?, icon: Dp, ink: Color, shadow: Boolean, modifier: Modifier,
+    app: LaunchApp, pack: IconPack, originalIcon: (LaunchApp) -> Drawable?, icon: Dp, ink: Color, halo: Boolean, modifier: Modifier,
     onClick: (Bundle?) -> Unit, onLongClick: () -> Unit, label: Boolean = true,
 ) {
     val view = LocalView.current
@@ -296,7 +315,10 @@ internal fun AppCell(
         if (label) {
             Text(
                 app.label, Modifier.padding(top = 3.dp, start = 2.dp, end = 2.dp), color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.labelSmall.let { if (shadow) it.copy(shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 6f)) else it },
+                // Un halo du ton opposé détache le nom des détails du fond.
+                style = MaterialTheme.typography.labelSmall.let {
+                    if (!halo) it else it.copy(shadow = if (ink == Color.White) Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 6f) else Shadow(Color.White.copy(alpha = 0.7f), blurRadius = 8f))
+                },
             )
         }
     }

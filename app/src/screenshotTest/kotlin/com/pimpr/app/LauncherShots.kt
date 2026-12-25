@@ -14,6 +14,7 @@ import com.pimpr.app.launcher.HomeScreen
 import com.pimpr.app.launcher.LaunchApp
 import com.pimpr.app.launcher.LaunchApps
 import com.pimpr.app.launcher.RescueScreen
+import com.pimpr.app.model.WallpaperSpec
 import com.pimpr.app.render.Glyphs
 import com.pimpr.app.ui.components.LocalFixedNow
 import com.pimpr.app.ui.theme.PimprTheme
@@ -28,7 +29,7 @@ private val phoneApps = listOf(
 ).map { (pkg, label) -> LaunchApp(pkg, pkg, label, AppGlyphs.launcherGlyph(pkg, label, system = pkg.startsWith("com.android"))) }
 
 @Composable
-private fun Launcher(drawer: Boolean = false, phoneWallpaper: Boolean = false) {
+private fun Launcher(drawer: Boolean = false, phoneWallpaper: Boolean = false, wall: WallpaperSpec? = null) {
     val context = LocalContext.current
     remember { Locale.setDefault(Locale.FRANCE); Glyphs.init(context); 0 }
     val theme = Themes.featured
@@ -37,7 +38,7 @@ private fun Launcher(drawer: Boolean = false, phoneWallpaper: Boolean = false) {
     val layout = HomeRules.starter(widgets, LaunchApps.byInterest(phoneApps.drop(4)), dock)
     CompositionLocalProvider(LocalFixedNow provides SHOT_NOW) {
         PimprTheme(false) {
-            HomeScreen(theme, phoneApps.sortedBy { LaunchApps.fold(it.label) }, { null }, layout, widgets, phoneWallpaper, 0, HomeActions(), initialDrawer = drawer)
+            HomeScreen(theme, phoneApps.sortedBy { LaunchApps.fold(it.label) }, { null }, layout, widgets, phoneWallpaper, 0, HomeActions(), initialDrawer = drawer, wall = wall)
         }
     }
 }
@@ -53,3 +54,12 @@ fun LauncherDrawer() = Launcher(drawer = true)
 
 @PreviewTest @Preview(widthDp = 412, heightDp = 915) @Composable
 fun LauncherRescue() = PimprTheme(false) { RescueScreen("java.lang.IllegalStateException: exemple", {}, {}, {}) }
+
+@PreviewTest @Preview(widthDp = 412, heightDp = 915) @Composable
+fun LauncherNight() = Launcher(wall = Themes.featured.walls[0].homeNight)
+
+@PreviewTest @Preview(widthDp = 412, heightDp = 915) @Composable
+fun LauncherSatin() = Launcher(wall = Themes.featured.walls[2].home)
+
+@PreviewTest @Preview(widthDp = 412, heightDp = 915) @Composable
+fun LauncherSatinNight() = Launcher(wall = Themes.featured.walls[2].homeNight)

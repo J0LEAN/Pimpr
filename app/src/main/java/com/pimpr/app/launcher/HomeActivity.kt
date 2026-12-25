@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.pimpr.app.MainActivity
@@ -69,6 +70,12 @@ class HomeActivity : ComponentActivity() {
             onPhoneWallpaper = services.launcher::setPhoneWallpaper,
             onReset = { services.launcher.setLayout(null) },
             onLeave = { leave() },
+            onBars = { tone ->
+                WindowCompat.getInsetsController(window, window.decorView).run {
+                    isAppearanceLightStatusBars = !tone.lightStatus
+                    isAppearanceLightNavigationBars = !tone.lightNavigation
+                }
+            },
             hasLog = { services.crashes.read().isNotEmpty() },
             onShareLog = { shareLog() },
         )

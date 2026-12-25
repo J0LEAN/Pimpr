@@ -7,6 +7,7 @@ import com.pimpr.app.launcher.HomeItem
 import com.pimpr.app.launcher.HomeRules
 import com.pimpr.app.launcher.LaunchApp
 import com.pimpr.app.launcher.LaunchApps
+import com.pimpr.app.launcher.WallTone
 import com.pimpr.app.model.ClockContent
 import com.pimpr.app.model.WidgetDesign
 import com.pimpr.app.model.WidgetSize
@@ -63,6 +64,13 @@ class LauncherTest {
         assertNull(AppGlyphs.launcherGlyph("com.acme.carnet", "Car net", system = false))
         assertEquals("photo_camera", AppGlyphs.launcherGlyph("com.sec.android.app.camera", "Appareil photo", system = true))
         assertEquals("b_whatsapp", AppGlyphs.launcherGlyph("com.whatsapp", "WhatsApp", system = false))
+    }
+
+    @Test fun `le texte est clair sur un fond sombre et fonce sur un fond clair`() {
+        val ink = 0xFF62181B.toInt()
+        assertTrue(WallTone.prefersLight(WallTone.luminance(0xFF4E1514.toInt()), ink))
+        assertTrue(WallTone.prefersLight(WallTone.luminance(0xFF5A5148.toInt()), ink))
+        assertFalse(WallTone.prefersLight(WallTone.luminance(0xFFDDCEC6.toInt()), ink))
     }
 
     @Test fun `un geste vif decide du tiroir, un geste lent doit parcourir un sixieme de l ecran`() {

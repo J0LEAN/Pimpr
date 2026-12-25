@@ -129,7 +129,7 @@ fun AppDrawer(
             contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 24.dp),
         ) {
             items(found, key = { it.key }, contentType = { "app" }) { app ->
-                AppCell(app, pack, originalIcon, DRAWER_ICON, ink, shadow = false, modifier = Modifier.height(100.dp), onClick = { onLaunch(app, it) }, onLongClick = { onLongClick(app) })
+                AppCell(app, pack, originalIcon, DRAWER_ICON, ink, halo = false, modifier = Modifier.height(100.dp), onClick = { onLaunch(app, it) }, onLongClick = { onLongClick(app) })
             }
         }
     }
