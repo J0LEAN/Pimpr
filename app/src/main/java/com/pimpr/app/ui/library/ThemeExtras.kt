@@ -88,6 +88,12 @@ class ThemeExtrasActions(
 fun ThemeExtras(theme: Theme, state: ThemeExtrasState, actions: ThemeExtrasActions) {
     WallExtras(theme, state, actions)
     if (theme.sounds) SoundExtras(theme, state, actions)
+    else if (state.soundsToRestore) {
+        // Le thème n'a plus de sons, mais le téléphone en utilise encore un de Pimpr.
+        Spacer(Modifier.height(28.dp))
+        SectionTitle("Sons", action = "Remettre les miens", onAction = actions.onRestoreSounds)
+        Hint("Ton téléphone utilise encore un son de Pimpr.")
+    }
     theme.style?.let { WidgetExtras(theme, it, state, actions) }
 }
 
@@ -151,7 +157,7 @@ private fun SoundExtras(theme: Theme, state: ThemeExtrasState, actions: ThemeExt
     val scheme = MaterialTheme.colorScheme
     Spacer(Modifier.height(28.dp))
     SectionTitle("Sons", action = if (state.soundsToRestore) "Remettre les miens" else null, onAction = actions.onRestoreSounds)
-    Hint(if (state.soundsSupported) "Une boîte à musique assortie à ${theme.name}. Écoute, puis choisis." else "Tu peux les écouter ici. Les choisir demande Android 10 ou plus.")
+    Hint(if (state.soundsSupported) "Assortis à ${theme.name}. Écoute, puis choisis." else "Tu peux les écouter ici. Les choisir demande Android 10 ou plus.")
     Panel {
         SoundKind.entries.forEach { kind ->
             val on = kind in state.soundsOn
