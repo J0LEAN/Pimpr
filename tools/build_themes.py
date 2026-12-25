@@ -27,6 +27,9 @@ RAW = os.path.join(ROOT, "app/src/main/res/raw")
 KT = os.path.join(ROOT, "app/src/main/java/com/pimpr/app/data/catalog/ImageThemeData.kt")
 CREDITS = os.path.join(ROOT, "docs/CREDITS-IMAGES.md")
 LOCK = (1080, 2340)
+# Le fond d'accueil est une matière calme : une définition moindre ne se voit pas et allège l'appli.
+HOME = (900, 1950)
+ICON = 288
 # Ordre des objets sur la planche icones.*, ligne par ligne (mêmes noms que ImageThemes.kitIcons).
 KIT_ICONS = ["call", "chat", "camera", "photos", "web", "mail", "map", "calendar",
              "weather", "music", "clock", "notes", "calculator", "files", "settings", "store"]
@@ -200,7 +203,7 @@ def kit_boxes(a):
     return [tuple(v * step for v in f) for f in found]
 
 
-def kit_icons(sheet, ground, size=384):
+def kit_icons(sheet, ground, size=ICON):
     """Les seize objets, chacun recentré sur un fond uni dont les bords valent exactement `ground`."""
     a = np.asarray(sheet).astype(np.float32)
     boxes = kit_boxes(a)
@@ -286,7 +289,7 @@ def main():
         home, hsize = make_home(lock, spec.get("home", "soft"), pal["base"], n, pixel)
         home_image = spec.get("homeImage", "home" if kit else None)
         if home_image:
-            home = cover(Image.open(find(d, home_image)).convert("RGB"), LOCK, spec.get("homeFocus", (0.5, 0.5)), pixel)
+            home = cover(Image.open(find(d, home_image)).convert("RGB"), HOME if kit else LOCK, spec.get("homeFocus", (0.5, 0.5)), pixel)
             if spec.get("home") == "veil":
                 home = Image.blend(home, Image.new("RGB", home.size, pal["base"]), 0.55)
 
@@ -306,7 +309,7 @@ def main():
             for i, t in enumerate(tiles, 1):
                 save(t, f"t{i}", 84)
             for name, im in zip(KIT_ICONS, kit_icons(Image.open(find(d, "icones")).convert("RGB"), pal["card2"])):
-                save(im, f"i_{name}", 84)
+                save(im, f"i_{name}", 82)
             if find(d, "texture"):
                 texture = Image.open(find(d, "texture"))
             else:
@@ -315,15 +318,15 @@ def main():
                 texture = plate.crop(tuple(round(side * v) for v in (0.52, 0.52, 0.84, 0.84)))
             for part, color in (("m1", pal["card"]), ("m2", pal["card2"])):
                 save(tint(texture, color, grain=spec.get("grain", 1.6)), part, 78)
-        save(lock, "lock", 80)
-        save(home, "home", 72)
+        save(lock, "lock", 76 if kit else 80)
+        save(home, "home", 64 if kit else 72)
         order = spec.get("widgets", ["w1", "w2", "w3", "w4"])
         for i, stem in enumerate(order, 1):
             p = find(d, stem) or hero
             im = Image.open(p).convert("RGB")
             wide = i in (2, 4)
             focus = spec.get("wfocus", {}).get(stem, (0.2, 0.5) if kit and i == 4 else (0.5, 0.5))
-            save(cover(im, (960, 600) if wide else (640, 640), focus, pixel), f"w{i}", 80)
+            save(cover(im, (960, 600) if wide else (640, 640), focus, pixel), f"w{i}", 74 if kit else 80)
 
         top = lock.crop((160, 200, 920, 640)).resize((8, 5), Image.BOX)
         lock_light = spec.get("lockLight", float(np.mean([lum(px) for px in top.get_flattened_data()])) < 0.62)
