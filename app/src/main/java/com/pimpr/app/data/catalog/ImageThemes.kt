@@ -150,7 +150,7 @@ object ImageThemes {
         val quoteSmall = w("Mot doux", WidgetSize.SMALL, card2, QuoteContent(r.quote, r.quoteFont, on2, ornament = r.ornament, accent = accent2), padding = 0.5f)
         val clockPhoto = w(
             "Horloge", WidgetSize.WIDE, Background(BackgroundKind.IMAGE, listOf(rgb(r.card)), image = img(4), dim = 0.32f),
-            ClockContent(font = r.font, color = rgb(0xFFFFFF), accent = rgb(0xFFFFFF), separator = ClockSeparator.COLON, date = DateStyle.LONG, align = Align.START),
+            ClockContent(font = r.font, color = rgb(0xFFFFFF), accent = rgb(0xFFFFFF), scale = if (r.kit) 0.84f else 1f, separator = ClockSeparator.COLON, date = DateStyle.LONG, align = Align.START),
         )
         val clockAnalog = w("Cadran", WidgetSize.SMALL, card2, ClockContent(style = ClockStyle.ANALOG, font = r.font, color = on2, accent = accent2, date = DateStyle.NONE))
         val clockStrip = w("Bandeau", WidgetSize.STRIP, card, ClockContent(font = r.font, color = on, accent = accent1, date = DateStyle.MEDIUM, align = Align.CENTER), shape = ShapeKind.PILL)
@@ -189,7 +189,7 @@ object ImageThemes {
             else -> listOf(photoB, calDay, quoteWide)
         }
         // Un thème sur deux troque son dernier petit widget phare contre un des nouveaux, pour varier les accueils.
-        val spice = listOf(countdown, battery, note, moon, heart, hexClock)
+        val spice = listOf(countdown, battery, note, moon, photoHeart, hexClock)
         val k = r.id.sumOf { it.code }
         val lead = if (k % 2 == 0 && base.last().size == WidgetSize.SMALL) base.dropLast(1) + spice[k / 2 % spice.size] else base
         val all = lead + listOf(

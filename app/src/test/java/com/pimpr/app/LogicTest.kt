@@ -190,9 +190,10 @@ class LogicTest {
         assertEquals(Themes.all.size, all.size)
         val days = (20000L until 20000L + all.size).map { r.pick(r.ALL, it) }
         assertEquals("chaque fond passe une fois avant de reboucler", all.size, days.toSet().size)
-        val cat = com.pimpr.app.model.ThemeCategory.AESTHETIC
-        val walls = Themes.all.filter { it.category == cat }.map { it.lock }
-        assertTrue((20000L..20030L).all { r.pick(cat.name, it) in walls })
-        assertNull("une catégorie sans thème ne change rien", r.pick(com.pimpr.app.model.ThemeCategory.JAPAN.name, 20000L))
+        for (cat in com.pimpr.app.model.ThemeCategory.entries) {
+            val walls = Themes.all.filter { it.category == cat }.map { it.lock }
+            if (walls.isEmpty()) assertNull("une catégorie sans thème ne change rien", r.pick(cat.name, 20000L))
+            else assertTrue("fonds de $cat", (20000L..20030L).all { r.pick(cat.name, it) in walls })
+        }
     }
 }

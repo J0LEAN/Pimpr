@@ -2,17 +2,21 @@
 """Prépare les thèmes à images de Pimpr.
 
 Entrée : un dossier par thème (hero.*, w1.* à w4.*, manifest.json) et tools/themes_spec.py.
-Un thème marqué `kit` a aussi home.*, texture.*, tuiles.* (grille 2 × 2) et icones.* (grille
-4 × 4, dans l'ordre de KIT_ICONS) ; il se passe de manifest.json. Un thème dont le dossier est
-absent garde ses images, sa ligne de catalogue et ses crédits actuels.
+Un thème marqué `kit` a aussi home.*, tuiles.* (grille 2 × 2) et icones.* (grille 4 × 4, dans
+l'ordre de KIT_ICONS) et se passe de manifest.json ; texture.* est facultative, la quatrième
+tuile en tient lieu. Un thème dont le dossier est absent garde ses images, sa ligne de catalogue
+et ses crédits actuels.
 Sortie : les images recadrées en WebP dans app/src/main/res/raw, le catalogue Kotlin
 (ImageThemeData.kt) et la liste des crédits (docs/CREDITS-IMAGES.md).
 
     python3 -I tools/build_themes.py <dossier des sources>
+
+Dépendances : pillow, numpy et scipy.
 """
 import colorsys, glob, json, os, re, sys
 import numpy as np
 from PIL import Image, ImageFilter
+from scipy import ndimage
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -160,47 +164,79 @@ def kit_tiles(sheet, size=384):
             for y in (0, 1) for x in (0, 1)]
 
 
+LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
+
+
+def kit_boxes(a):
+    """Le cadre (gauche, haut, droite, bas) de chacun des seize objets de la planche."""
+    size = a.shape[0]
+    cell = size / 4
+    step = 2
+    small = a[::step, ::step]
+    mask = np.zeros(small.shape[:2], bool)
+    for i in range(16):
+        ys = slice(round(i // 4 * cell / step), round((i // 4 + 1) * cell / step))
+        xs = slice(round(i % 4 * cell / step), round((i % 4 + 1) * cell / step))
+        part = small[ys, xs]
+        rim = np.concatenate([part[:5].reshape(-1, 3), part[-5:].reshape(-1, 3), part[:, :5].reshape(-1, 3), part[:, -5:].reshape(-1, 3)])
+        # Une ombre garde la teinte du fond et ne fait que l'assombrir : à clarté égale, l'écart de
+        # couleur ne montre que l'objet. Un objet bien plus sombre qu'une ombre compte aussi.
+        back = np.median(rim, 0)
+        light = part @ LUMA / (back @ LUMA)
+        hue = np.abs(part / np.maximum(light, 0.05)[..., None] - back).max(2) * np.minimum(light, 1)
+        mask[ys, xs] = (hue > 18) | (light < 0.45)
+    mask = ndimage.median_filter(mask, 5)
+    # Chaque morceau va à la case où se trouve son centre, même s'il en déborde.
+    label, n = ndimage.label(mask)
+    found = [None] * 16
+    for piece in ndimage.find_objects(label):
+        t, b, l, r = piece[0].start, piece[0].stop, piece[1].start, piece[1].stop
+        if (b - t) * (r - l) < (cell / step * 0.05) ** 2:
+            continue
+        i = min(3, int((t + b) / 2 * step / cell)) * 4 + min(3, int((l + r) / 2 * step / cell))
+        o = found[i]
+        found[i] = (l, t, r, b) if o is None else (min(l, o[0]), min(t, o[1]), max(r, o[2]), max(b, o[3]))
+    assert all(found), f"objets introuvables : {[KIT_ICONS[i] for i, f in enumerate(found) if not f]}"
+    return [tuple(v * step for v in f) for f in found]
+
+
 def kit_icons(sheet, ground, size=384):
     """Les seize objets, chacun recentré sur un fond uni dont les bords valent exactement `ground`."""
     a = np.asarray(sheet).astype(np.float32)
-    cell = sheet.width / 4
-    boxes = []
-    for i in range(16):
-        x0, y0 = round(i % 4 * cell), round(i // 4 * cell)
-        part = a[y0: y0 + round(cell), x0: x0 + round(cell)]
-        rim = np.concatenate([part[:8].reshape(-1, 3), part[-8:].reshape(-1, 3), part[:, :8].reshape(-1, 3), part[:, -8:].reshape(-1, 3)])
-        # Les ombres sont grises : l'écart de saturation ne garde que l'objet.
-        sat = part.max(2) - part.min(2) - np.median(rim.max(1) - rim.min(1))
-        ys, xs = np.nonzero(sat > 45)
-        l, r = np.percentile(xs, [0.2, 99.8])
-        t, b = np.percentile(ys, [0.2, 99.8])
-        boxes.append((x0 + (l + r) / 2, y0 + (t + b) / 2, max(r - l, b - t)))
-    side = max(b[2] for b in boxes) / 0.74
-    out = []
-    # Le fondu s'arrête à 13 % du bord, là où commence le plus grand objet : l'ombre du voisin disparaît.
-    ramp = (np.minimum(np.arange(size), np.arange(size)[::-1]) / size - 0.045) / 0.085
-    edge = np.clip(np.minimum(ramp[:, None], ramp[None, :]), 0, 1)
-    edge = (edge * edge * (3 - 2 * edge))[..., None]
+    boxes = kit_boxes(a)
+    usual = float(np.median([max(r - l, b - t) for l, t, r, b in boxes]))
     goal = np.array(ground, np.float32)
-    for cx, cy, _ in boxes:
-        box = [round(cx - side / 2), round(cy - side / 2), round(cx + side / 2), round(cy + side / 2)]
-        pad = max(0, -min(box[:2]), max(box[2:]) - sheet.width)
+    out = []
+    for l, t, r, b in boxes:
+        # Les objets gardent leurs tailles relatives, sauf les plus grands, réduits pour tenir dans l'icône.
+        side = max(usual / 0.7, max(r - l, b - t) / 0.77)
+        x0, y0 = round((l + r - side) / 2), round((t + b - side) / 2)
+        n = round(side)
+        pad = max(0, -x0, -y0, x0 + n - sheet.width, y0 + n - sheet.height)
         src = np.pad(a, ((pad, pad), (pad, pad), (0, 0)), "edge") if pad else a
-        crop = Image.fromarray(src[box[1] + pad: box[3] + pad, box[0] + pad: box[2] + pad].astype(np.uint8)).resize((size, size), Image.LANCZOS)
+        crop = Image.fromarray(src[y0 + pad: y0 + n + pad, x0 + pad: x0 + n + pad].astype(np.uint8)).resize((size, size), Image.LANCZOS)
         px = np.asarray(crop).astype(np.float32)
-        rim = np.concatenate([px[:6].reshape(-1, 3), px[-6:].reshape(-1, 3), px[:, :6].reshape(-1, 3), px[:, -6:].reshape(-1, 3)])
-        px = px * goal / np.median(rim, 0)
+        k = size / side
+        # Distance au cadre de l'objet : le fond se fond vite dans la couleur voulue, et l'ombre du voisin disparaît.
+        at = np.arange(size) + 0.5
+        dx = np.maximum(np.maximum((l - x0) * k - at, at - (r - x0) * k), 0)
+        dy = np.maximum(np.maximum((t - y0) * k - at, at - (b - y0) * k), 0)
+        far = np.hypot(dx[None, :], dy[:, None]) / size
+        rim = np.median(px[(far > 0.06) & (far < 0.12)], 0)
+        px = px * goal / np.maximum(rim, 1)
+        edge = np.clip((0.115 - far) / 0.09, 0, 1)
+        edge = (edge * edge * (3 - 2 * edge))[..., None]
         px = goal + (px - goal) * edge
         out.append(Image.fromarray(np.clip(px, 0, 255).astype(np.uint8)))
     return out
 
 
-def tint(texture, color, size=720):
-    """La matière de `texture`, ramenée à la couleur demandée et à un éclairage égal."""
+def tint(texture, color, size=720, grain=1.6):
+    """La matière de `texture`, ramenée à la couleur demandée et à un éclairage égal. `grain` en règle le relief."""
     im = texture.convert("L").resize((size, size), Image.LANCZOS)
     flat = im.filter(ImageFilter.GaussianBlur(size / 12))
     k = np.asarray(im).astype(np.float32) / np.asarray(flat).astype(np.float32)
-    k = 1 + (k - 1) * 1.6
+    k = 1 + (k - 1) * grain
     return Image.fromarray(np.clip(k[..., None] * np.array(color, np.float32), 0, 255).astype(np.uint8))
 
 
@@ -233,7 +269,7 @@ def main():
         d = os.path.join(SRC, spec.get("dir", spec["id"]))
         hero = find(d, spec.get("hero", "hero"))
         kit = spec.get("kit", False)
-        need = ["home", "w1", "w2", "w3", "w4", "texture", "tuiles", "icones"] if kit else []
+        need = ["home", "w1", "w2", "w3", "w4", "tuiles", "icones"] if kit else []
         if not hero or not (kit or os.path.exists(os.path.join(d, "manifest.json"))) or not all(find(d, s) for s in need):
             if spec["id"] in old_rows and not os.path.isdir(d):
                 rows.append(old_rows[spec["id"]]); credits.append((spec["name"], old_credits.get(spec["name"], "")))
@@ -264,15 +300,21 @@ def main():
             total += os.path.getsize(p)
 
         if kit:
-            tiles = kit_tiles(Image.open(find(d, "tuiles")).convert("RGB"))
+            plate = Image.open(find(d, "tuiles")).convert("RGB")
+            tiles = kit_tiles(plate)
             pal["tiles"] = [tuple(round(v) for v in np.asarray(t).reshape(-1, 3).mean(0)) for t in tiles]
             for i, t in enumerate(tiles, 1):
                 save(t, f"t{i}", 84)
             for name, im in zip(KIT_ICONS, kit_icons(Image.open(find(d, "icones")).convert("RGB"), pal["card2"])):
                 save(im, f"i_{name}", 84)
-            texture = Image.open(find(d, "texture"))
-            save(tint(texture, pal["card"]), "m1", 78)
-            save(tint(texture, pal["card2"]), "m2", 78)
+            if find(d, "texture"):
+                texture = Image.open(find(d, "texture"))
+            else:
+                # Le motif en relief de la tuile claire est dans le coin bas droit : on prend la matière à côté.
+                side = plate.width
+                texture = plate.crop(tuple(round(side * v) for v in (0.52, 0.52, 0.84, 0.84)))
+            for part, color in (("m1", pal["card"]), ("m2", pal["card2"])):
+                save(tint(texture, color, grain=spec.get("grain", 1.6)), part, 78)
         save(lock, "lock", 80)
         save(home, "home", 72)
         order = spec.get("widgets", ["w1", "w2", "w3", "w4"])
@@ -280,7 +322,7 @@ def main():
             p = find(d, stem) or hero
             im = Image.open(p).convert("RGB")
             wide = i in (2, 4)
-            focus = spec.get("wfocus", {}).get(stem, (0.5, 0.5))
+            focus = spec.get("wfocus", {}).get(stem, (0.2, 0.5) if kit and i == 4 else (0.5, 0.5))
             save(cover(im, (960, 600) if wide else (640, 640), focus, pixel), f"w{i}", 80)
 
         top = lock.crop((160, 200, 920, 640)).resize((8, 5), Image.BOX)

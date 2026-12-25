@@ -213,7 +213,8 @@ object WidgetRenderer {
         val w = p.measureText(t)
         if (w > maxW && maxW > 0f) {
             p.textSize = size * (maxW / w).coerceAtLeast(0.78f)
-            if (p.measureText(t) > maxW) {
+            // Une fois réduit, le texte peut dépasser d'un cheveu par arrondi : ce n'est pas une raison pour le couper.
+            if (p.measureText(t) > maxW * 1.02f) {
                 val n = p.breakText(t, true, maxW - p.measureText("…"), null)
                 t = t.take(n).trimEnd() + "…"
             }
@@ -751,7 +752,11 @@ object WidgetRenderer {
 
         fun grid(area: RectF) {
             val head = (area.height() * 0.13f).coerceIn(10f * u, 17f * u)
-            label(c, p, "$month ${today.year}", area.left, area.top + head * 0.85f, head, k.color, text, Paint.Align.LEFT, area.width())
+            // Dans une police large, l'année cède la place plutôt que d'être coupée.
+            p.typeface = text
+            p.textSize = head
+            val title = "$month ${today.year}".takeIf { p.measureText(it) * 0.78f <= area.width() } ?: month
+            label(c, p, title, area.left, area.top + head * 0.85f, head, k.color, text, Paint.Align.LEFT, area.width())
             val top = area.top + head * 1.55f
             val rows = 7
             val rowH = (area.bottom - top) / rows

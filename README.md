@@ -8,14 +8,16 @@ l'écran d'accueil.
 | --- | --- | --- | --- |
 | ![Bibliothèque](docs/screenshots/bibliotheque.png) | ![Thème](docs/screenshots/theme.png) | ![Icônes](docs/screenshots/icones.png) | ![Atelier](docs/screenshots/atelier.png) |
 
+![Les écrans d'accueil des thèmes](docs/screenshots/themes.jpg)
+
 ![Le thème Cerise : verrouillage, accueil et pack d'icônes](docs/screenshots/cerise.jpg)
 
 ## Ce que fait l'app
 
-**Bibliothèque de thèmes.** Un thème pour l'instant : Cerise, dont les images ont été créées
-avec Gemini. Il réunit un fond de verrouillage, un fond d'accueil assorti, un pack d'icônes
-et une trentaine de widgets déjà réglés. La recherche, les filtres par catégorie et les
-rangées (« Nouveautés »…) apparaissent d'eux-mêmes à partir de sept thèmes.
+**Bibliothèque de thèmes.** Quinze thèmes rangés par catégorie (esthétique, nature, paysages,
+animaux, Japon…), dont les images ont été créées avec Gemini. Chacun réunit un fond de
+verrouillage, un fond d'accueil assorti, un pack d'icônes et une trentaine de widgets déjà
+réglés. On les retrouve par recherche, par mot-clé ou par catégorie.
 
 **Widgets de thème prêts à poser.** Dans la fiche d'un thème, chaque widget a un bouton
 « Ajouter » : il est enregistré tel quel, avec les images et les couleurs du thème, et
@@ -26,7 +28,7 @@ veut le changer.
 les trois widgets phares, puis les icônes. Android demande de confirmer chaque widget et
 chaque icône, c'est lui qui les pose.
 
-**Packs d'icônes.** Deux packs, tous deux tirés de Cerise. Le pack principal
+**Packs d'icônes.** Deux packs par thème. Le pack principal
 a ses propres tuiles et 16 icônes dessinées pour lui ; la version « illustrée » taille ses
 tuiles dans les images du thème. On choisit un pack, on coche ses applis, et Pimpr pose les
 icônes sur l'écran d'accueil :
@@ -147,7 +149,7 @@ Kotlin et Jetpack Compose, un seul module `app`.
 
 ## Crédits
 
-Images du thème Cerise créées avec Gemini (voir
+Images des thèmes créées avec Gemini (voir
 [docs/CREDITS-IMAGES.md](docs/CREDITS-IMAGES.md)), pictogrammes Material Symbols
 (Apache 2.0), logos Simple Icons (CC0, marques de leurs propriétaires), polices sous
 licence SIL Open Font, données météo Open-Meteo (CC BY 4.0). Détails dans

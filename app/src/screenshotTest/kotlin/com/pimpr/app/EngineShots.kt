@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import com.android.tools.screenshot.PreviewTest
 import com.pimpr.app.data.catalog.IconPacks
 import com.pimpr.app.data.catalog.ImageThemes
@@ -91,7 +93,11 @@ fun PhotoPackSheet() = Sheet { ctx ->
 
 /** Thèmes à kit complet : verrouillage, accueil, pack d'icônes (tuiles à logo puis icônes dessinées) et pleine page. */
 @PreviewTest @Preview(widthDp = 1000, heightDp = 700) @Composable
-fun KitTheme1() = Sheet { kit(it, "cerise") }
+fun KitThemes(@PreviewParameter(ThemeIds::class) id: String) = Sheet { kit(it, id) }
+
+class ThemeIds : PreviewParameterProvider<String> {
+    override val values = ImageThemes.themes.map { it.id }.asSequence()
+}
 
 private fun kit(ctx: Context, id: String): Bitmap {
     val theme = ImageThemes.themes.first { it.id == id }
