@@ -10,6 +10,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +34,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -188,7 +194,12 @@ fun PimprRoot(services: Services, pendingEdit: String?, onEditConsumed: () -> Un
         LocalWeather provides { place: Place? -> services.weather.cached(place) },
         LocalWeatherVersion provides weatherVersion,
     ) {
-        NavHost(nav, startDestination = "home", modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        NavHost(
+            nav, startDestination = "home", modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+            // Courtes, et par simple glissement : l'écran suivant répond tout de suite au doigt.
+            enterTransition = { fadeIn(tween(180)) + slideInHorizontally(tween(260)) { it / 10 } }, exitTransition = { fadeOut(tween(120)) },
+            popEnterTransition = { fadeIn(tween(180)) }, popExitTransition = { fadeOut(tween(140)) + slideOutHorizontally(tween(220)) { it / 10 } },
+        ) {
             composable("home") { HomeTabs(services, nav, tab, query, { query = it }) { tab = it } }
             composable("theme/{id}") { entry ->
                 val theme = Themes.get(entry.arguments?.getString("id").orEmpty())
@@ -206,8 +217,10 @@ fun PimprRoot(services: Services, pendingEdit: String?, onEditConsumed: () -> Un
 
 @Composable
 private fun HomeTabs(services: Services, nav: NavHostController, tab: String, query: String, onQuery: (String) -> Unit, onTab: (String) -> Unit) {
+    // Chaque onglet garde sa position de défilement quand on en change.
+    val tabs = rememberSaveableStateHolder()
     Box(Modifier.fillMaxSize()) {
-        when (tab) {
+        tabs.SaveableStateProvider(tab) { when (tab) {
             "icons" -> IconPacksScreen(IconPacks.all, { nav.navigate("pack/${it.id}") })
             "studio" -> StudioRoute(services, nav)
             "walls" -> WallsRoute(nav)
@@ -219,7 +232,7 @@ private fun HomeTabs(services: Services, nav: NavHostController, tab: String, qu
                     query = query, onQuery = onQuery, search = Themes::search, suggestions = Themes.popularTags,
                 )
             }
-        }
+        } }
         Dock(DockItems, tab, onTab, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp))
     }
 }

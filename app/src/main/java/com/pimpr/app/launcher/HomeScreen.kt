@@ -4,23 +4,21 @@ import android.app.ActivityOptions
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -41,25 +39,28 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -79,12 +80,12 @@ import com.pimpr.app.model.WidgetDesign
 import com.pimpr.app.render.WallpaperPainter
 import com.pimpr.app.ui.components.DuskButton
 import com.pimpr.app.ui.components.PimprIcon
+import com.pimpr.app.ui.components.RenderDispatcher
 import com.pimpr.app.ui.components.SoftButton
 import com.pimpr.app.ui.components.WidgetView
 import com.pimpr.app.ui.components.rememberRendered
 import com.pimpr.app.ui.components.tickingNow
 import com.pimpr.app.widget.ThemeWallAuto
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class HomeActions(
@@ -97,8 +98,8 @@ class HomeActions(
     val onPhoneWallpaper: (Boolean) -> Unit = {},
     val onReset: () -> Unit = {},
     val onLeave: () -> Unit = {},
-    /** null quand le journal est vide. */
-    val onShareLog: (() -> Unit)? = null,
+    val hasLog: () -> Boolean = { false },
+    val onShareLog: () -> Unit = {},
 )
 
 /** Ce que montre la feuille du bas après un appui long. */
@@ -118,21 +119,19 @@ fun HomeScreen(
     val byDesign = remember(designs) { designs.associateBy { it.id } }
     // Une appli désinstallée ou un widget supprimé disparaît de l'accueil sans perdre sa place s'il revient.
     val items = remember(layout, byKey, byDesign) { layout.items.filter { it.app in byKey || it.design in byDesign } }
-    var drawer by rememberSaveable { mutableStateOf(initialDrawer) }
+    val drawer = rememberDrawerState(initialDrawer)
     var menu by remember { mutableStateOf<Menu?>(null) }
     var moving by remember { mutableStateOf<String?>(null) }
 
-    BackHandler { if (drawer) drawer = false else moving = null }
+    BackHandler { if (drawer.isShown) drawer.close() else moving = null }
 
     Box(
         Modifier.fillMaxSize()
-            .pointerInput(Unit) {
-                var pulled = 0f
-                detectVerticalDragGestures(onDragStart = { pulled = 0f }) { _, dy ->
-                    pulled += dy
-                    if (pulled < -48.dp.toPx() && moving == null) drawer = true
-                }
-            }
+            .onSizeChanged { drawer.height = it.height.toFloat() }
+            .draggable(
+                rememberDraggableState(drawer::dragBy), Orientation.Vertical, enabled = moving == null,
+                onDragStarted = { drawer.grab() }, onDragStopped = { drawer.release(it) },
+            )
             .pointerInput(Unit) {
                 detectTapGestures(onLongPress = { menu = Menu.Home }) {
                     moving?.let { id -> actions.onEdit { l -> l.copy(items = HomeRules.move(l.items, id, null)) } }
@@ -144,9 +143,12 @@ fun HomeScreen(
         // Sur le fond du téléphone, inconnu, un texte clair ombré se lit partout.
         val ink = if (phoneWallpaper || theme.lightText) Color.White else Color(theme.ink)
 
-        BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 10.dp)) {
+        BoxWithConstraints(
+            // L'accueil s'efface pendant que le tiroir monte ; seul le dessin change, rien n'est recalculé.
+            Modifier.fillMaxSize().graphicsLayer { alpha = (1f - drawer.progress * 1.6f).coerceIn(0f, 1f) }.systemBarsPadding(),
+        ) {
             val cols = if (maxWidth < 560.dp) 4 else 6
-            val cell = maxWidth / cols
+            val cell = (maxWidth - EDGE * 2) / cols
             val dockHeight = min(cell, 104.dp)
             val gridHeight = maxHeight - dockHeight - PAGER_FOOT
             val rows = (gridHeight / (cell * 1.12f)).toInt().coerceIn(3, 8)
@@ -160,7 +162,7 @@ fun HomeScreen(
             val pager = rememberPagerState { pages }
             LaunchedEffect(homePresses) {
                 if (homePresses > 0) {
-                    drawer = false; menu = null; moving = null
+                    drawer.close(); menu = null; moving = null
                     pager.animateScrollToPage(0)
                 }
             }
@@ -174,7 +176,7 @@ fun HomeScreen(
             }
 
             Column(Modifier.fillMaxSize()) {
-                HorizontalPager(pager, Modifier.fillMaxWidth().height(gridHeight), beyondViewportPageCount = 1) { page ->
+                HorizontalPager(pager, Modifier.fillMaxWidth().height(gridHeight), contentPadding = PaddingValues(horizontal = EDGE), pageSpacing = EDGE * 2, beyondViewportPageCount = 1) { page ->
                     Box(Modifier.fillMaxSize()) {
                         placed.filter { it.page == page }.forEach { p ->
                             val place = Modifier.offset(cell * p.col, rowHeight * p.row).size(cell * p.cols, rowHeight * p.rows)
@@ -202,7 +204,7 @@ fun HomeScreen(
                     }
                 }
                 Row(
-                    Modifier.fillMaxWidth().height(dockHeight).padding(vertical = 4.dp).clip(RoundedCornerShape(30.dp))
+                    Modifier.fillMaxWidth().height(dockHeight).padding(horizontal = EDGE, vertical = 4.dp).clip(RoundedCornerShape(30.dp))
                         .background(Color.White.copy(alpha = if (theme.lightText) 0.22f else 0.36f)),
                     horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -226,20 +228,22 @@ fun HomeScreen(
             }
         }
 
-        AnimatedVisibility(drawer, enter = slideInVertically { it / 3 } + fadeIn(), exit = slideOutVertically { it / 3 } + fadeOut()) {
-            AppDrawer(
-                theme, pack, apps, originalIcon, onClose = { drawer = false }, onOptions = { menu = Menu.Home },
-                onLaunch = { app, options -> actions.onLaunch(app, options) },
-                onLongClick = { app -> menu = Menu.App(app, layout.items.firstOrNull { it.app == app.key }) },
-            )
-        }
+        // Le tiroir se construit juste après l'accueil, pour ne pas retarder le premier affichage.
+        val inspection = LocalInspectionMode.current
+        var drawerReady by remember { mutableStateOf(inspection || drawer.isShown) }
+        LaunchedEffect(apps.isEmpty()) { if (apps.isNotEmpty()) { repeat(3) { withFrameNanos { } }; drawerReady = true } }
+        if (drawerReady) AppDrawer(
+            drawer, theme, pack, apps, originalIcon, onOptions = { menu = Menu.Home },
+            onLaunch = actions.onLaunch, onLongClick = { app -> menu = Menu.App(app, layout.items.firstOrNull { it.app == app.key }) },
+        )
     }
 
     menu?.let { current ->
-        HomeMenu(current, layout, phoneWallpaper, actions, onMove = { drawer = false; moving = it }, onHome = { menu = Menu.Home }, onDismiss = { menu = null })
+        HomeMenu(current, layout, phoneWallpaper, actions, onMove = { drawer.close(); moving = it }, onHome = { menu = Menu.Home }, onDismiss = { menu = null })
     }
 }
 
+private val EDGE = 10.dp
 private val PAGER_FOOT = 22.dp
 
 @Composable
@@ -270,14 +274,16 @@ internal fun AppCell(
     onClick: (Bundle?) -> Unit, onLongClick: () -> Unit, label: Boolean = true,
 ) {
     val view = LocalView.current
-    var bounds by remember { mutableStateOf(Rect.Zero) }
+    // Simple repère, lu seulement au moment d'ouvrir l'appli : rien ne se recalcule pendant le défilement.
+    val spot = remember { arrayOfNulls<LayoutCoordinates>(1) }
     Column(
-        modifier.clip(RoundedCornerShape(22.dp))
+        modifier
             .combinedClickable(
-                role = Role.Button, onLongClickLabel = "Options", onLongClick = onLongClick,
+                interactionSource = null, indication = ripple(bounded = false, radius = icon * 0.72f), role = Role.Button, onLongClickLabel = "Options", onLongClick = onLongClick,
                 onClick = {
                     // L'appli s'ouvre depuis son icône.
                     val options = runCatching {
+                        val bounds = spot[0]!!.boundsInRoot()
                         ActivityOptions.makeClipRevealAnimation(view, bounds.left.toInt(), bounds.top.toInt(), bounds.width.toInt(), bounds.height.toInt()).toBundle()
                     }.getOrNull()
                     onClick(options)
@@ -286,7 +292,7 @@ internal fun AppCell(
             .semantics(mergeDescendants = true) { if (!label) contentDescription = app.label },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        AppIcon(app, pack, originalIcon, Modifier.size(icon).onGloballyPositioned { bounds = it.boundsInWindow() })
+        AppIcon(app, pack, originalIcon, Modifier.size(icon).onPlaced { spot[0] = it })
         if (label) {
             Text(
                 app.label, Modifier.padding(top = 3.dp, start = 2.dp, end = 2.dp), color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
@@ -303,7 +309,7 @@ private fun AppIcon(app: LaunchApp, pack: IconPack, originalIcon: (LaunchApp) ->
         val size = with(LocalDensity.current) { maxWidth.roundToPx() }.coerceAtLeast(1)
         val image by produceState(AppIcons.cached(app, pack, size), app, pack, size) {
             if (value == null || AppIcons.cached(app, pack, size) == null) {
-                value = withContext(Dispatchers.Default) { runCatching { AppIcons.render(context, app, pack, size, originalIcon) }.getOrNull() } ?: value
+                value = withContext(RenderDispatcher) { runCatching { AppIcons.render(context, app, pack, size, originalIcon) }.getOrNull() } ?: value
             } else value = AppIcons.cached(app, pack, size)
         }
         val shown = if (LocalInspectionMode.current) remember(app) { AppIcons.render(context, app, pack, size, originalIcon) } else image
@@ -364,7 +370,7 @@ private fun HomeMenu(menu: Menu, layout: HomeLayout, phoneWallpaper: Boolean, ac
                     if (phoneWallpaper) Entry("wallpaper", "Montrer le fond du thème") { actions.onPhoneWallpaper(false) }
                     else Entry("wallpaper", "Montrer le fond du téléphone") { actions.onPhoneWallpaper(true) }
                     Entry("restart_alt", "Refaire l'accueil de départ", "Remet les widgets et les applis proposés au début", actions.onReset)
-                    actions.onShareLog?.let { Entry("share", "Partager le journal des bugs", "Le détail des plantages, à envoyer dans la discussion du projet", it) }
+                    if (remember { actions.hasLog() }) Entry("share", "Partager le journal des bugs", "Le détail des plantages, à envoyer dans la discussion du projet", actions.onShareLog)
                     Entry("undo", "Revenir à mon ancien écran d'accueil", "Ouvre le réglage du téléphone : choisis l'ancien dans la liste", actions.onLeave)
                 }
             }

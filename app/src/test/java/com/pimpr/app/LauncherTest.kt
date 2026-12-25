@@ -2,6 +2,7 @@ package com.pimpr.app
 
 import com.pimpr.app.data.AppGlyphs
 import com.pimpr.app.launcher.CrashLog
+import com.pimpr.app.launcher.DrawerState
 import com.pimpr.app.launcher.HomeItem
 import com.pimpr.app.launcher.HomeRules
 import com.pimpr.app.launcher.LaunchApp
@@ -62,6 +63,23 @@ class LauncherTest {
         assertNull(AppGlyphs.launcherGlyph("com.acme.carnet", "Car net", system = false))
         assertEquals("photo_camera", AppGlyphs.launcherGlyph("com.sec.android.app.camera", "Appareil photo", system = true))
         assertEquals("b_whatsapp", AppGlyphs.launcherGlyph("com.whatsapp", "WhatsApp", system = false))
+    }
+
+    @Test fun `un geste vif decide du tiroir, un geste lent doit parcourir un sixieme de l ecran`() {
+        assertTrue(DrawerState.target(false, 0.1f, -1f))
+        assertFalse(DrawerState.target(true, 0.9f, 1f))
+        assertTrue(DrawerState.target(false, 0.2f, 0f))
+        assertFalse(DrawerState.target(false, 0.1f, 0.1f))
+        assertFalse(DrawerState.target(true, 0.8f, 0f))
+        assertTrue(DrawerState.target(true, 0.95f, 0f))
+    }
+
+    @Test fun `le tiroir suit le doigt sans depasser`() {
+        val drawer = DrawerState(open = false, scope = null).apply { height = 1000f }
+        drawer.dragBy(-250f)
+        assertEquals(0.25f, drawer.progress, 0.001f)
+        drawer.dragBy(-5000f)
+        assertEquals(1f, drawer.progress, 0f)
     }
 
     @Test fun `trois plantages en une minute declenchent l'ecran de secours`() {

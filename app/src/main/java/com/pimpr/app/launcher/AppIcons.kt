@@ -11,7 +11,7 @@ import com.pimpr.app.render.IconSubject
 
 /** Les icônes du lanceur, habillées une fois puis gardées en mémoire. */
 object AppIcons {
-    private val cache = object : LruCache<String, Bitmap>(24 * 1024) {
+    private val cache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 1024 / 6).toInt().coerceAtMost(48 * 1024)) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount / 1024
     }
 
@@ -25,6 +25,6 @@ object AppIcons {
         Glyphs.init(context)
         val glyph = app.glyph?.takeIf { pack.hasDrawn(it) || Glyphs.has(it) }
         val subject = IconSubject(glyph, app.label, if (glyph == null) originalIcon(app) else null, app.tint)
-        return IconRenderer.bitmap(context, pack, subject, size).also { cache.put(key(app, pack, size), it) }
+        return IconRenderer.bitmap(context, pack, subject, size).also { it.prepareToDraw(); cache.put(key(app, pack, size), it) }
     }
 }

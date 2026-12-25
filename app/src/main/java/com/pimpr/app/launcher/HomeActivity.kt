@@ -59,6 +59,20 @@ class HomeActivity : ComponentActivity() {
 
         reload()
         watcher = runCatching { apps.watch(::reload) }.getOrNull()
+        val actions = HomeActions(
+            onLaunch = { app, options -> if (!apps.start(app, options)) toast("${app.label} ne peut pas s'ouvrir") },
+            onInfo = { if (!apps.showInfo(it)) toast("Fiche introuvable") },
+            onUninstall = { if (!apps.uninstall(it)) toast("Cette appli ne peut pas être désinstallée") },
+            isRemovable = apps::isRemovable,
+            onEdit = services.launcher::edit,
+            onOpenPimpr = { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
+            onPhoneWallpaper = services.launcher::setPhoneWallpaper,
+            onReset = { services.launcher.setLayout(null) },
+            onLeave = { leave() },
+            hasLog = { services.crashes.read().isNotEmpty() },
+            onShareLog = { shareLog() },
+        )
+        val originalIcon = apps::originalIcon
         setContent {
             val layout by services.launcher.layout.collectAsStateWithLifecycle()
             val designs by services.store.designs.collectAsStateWithLifecycle()
@@ -67,20 +81,8 @@ class HomeActivity : ComponentActivity() {
             LaunchedEffect(layout == null, loaded == null) { if (layout == null && loaded != null) firstLayout(loaded) }
             PimprTheme {
                 HomeScreen(
-                    theme = theme, apps = loaded.orEmpty(), originalIcon = apps::originalIcon, layout = layout ?: HomeLayout(), designs = designs,
-                    phoneWallpaper = phoneWall, homePresses = homePresses,
-                    actions = HomeActions(
-                        onLaunch = { app, options -> if (!apps.start(app, options)) toast("${app.label} ne peut pas s'ouvrir") },
-                        onInfo = { if (!apps.showInfo(it)) toast("Fiche introuvable") },
-                        onUninstall = { if (!apps.uninstall(it)) toast("Cette appli ne peut pas être désinstallée") },
-                        isRemovable = apps::isRemovable,
-                        onEdit = services.launcher::edit,
-                        onOpenPimpr = { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
-                        onPhoneWallpaper = services.launcher::setPhoneWallpaper,
-                        onReset = { services.launcher.setLayout(null) },
-                        onLeave = { leave() },
-                        onShareLog = if (services.crashes.read().isEmpty()) null else ({ shareLog() }),
-                    ),
+                    theme = theme, apps = loaded.orEmpty(), originalIcon = originalIcon, layout = layout ?: HomeLayout(), designs = designs,
+                    phoneWallpaper = phoneWall, homePresses = homePresses, actions = actions,
                 )
             }
         }

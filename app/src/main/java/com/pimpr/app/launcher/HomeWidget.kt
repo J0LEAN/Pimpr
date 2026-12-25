@@ -23,9 +23,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.pimpr.app.model.WidgetDesign
 import com.pimpr.app.services
+import com.pimpr.app.ui.components.RenderDispatcher
 import com.pimpr.app.widget.Schedules
 import com.pimpr.app.widget.WidgetUpdater
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -48,7 +48,7 @@ fun HomeWidget(design: WidgetDesign, widthDp: Int, heightDp: Int, onLongPress: (
     LaunchedEffect(design, widthDp, heightDp, refresh, weather) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                views = withContext(Dispatchers.Default) {
+                views = withContext(RenderDispatcher) {
                     runCatching { WidgetUpdater.build(context, services, design, fakeId(design), widthDp, heightDp) }.getOrNull()
                 } ?: views
                 val now = System.currentTimeMillis()
@@ -83,6 +83,10 @@ private class WidgetFrame(context: Context, private val onLongPress: () -> Unit)
 
     fun show(views: RemoteViews?) {
         if (views == null || views === shown) return
+        // Même mise en page : on remplace seulement l'image, sans reconstruire les vues à chaque minute.
+        val child = getChildAt(0)
+        val sameLayout = child != null && shown?.layoutId == views.layoutId
+        if (sameLayout && runCatching { views.reapply(context, child) }.isSuccess) { shown = views; return }
         val content = runCatching { views.apply(context, this) }.getOrNull() ?: return
         shown = views
         removeAllViews()

@@ -1,6 +1,7 @@
 package com.pimpr.app.ui.components
 
 import android.graphics.Bitmap
+import android.util.LruCache
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.scale
@@ -48,6 +50,7 @@ import com.pimpr.app.render.PreviewPainter
 import com.pimpr.app.render.RenderEnv
 import com.pimpr.app.render.WallpaperPainter
 import com.pimpr.app.render.WidgetRenderer
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -82,17 +85,45 @@ fun tickingNow(): Long {
 }
 
 /**
+ * Les dessins se font à côté de l'affichage, sur la moitié des cœurs au plus : l'autre moitié reste
+ * libre pour le défilement et les animations.
+ */
+val RenderDispatcher: CoroutineDispatcher =
+    Dispatchers.Default.limitedParallelism((Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4))
+
+/** Derniers dessins affichés : revenir sur un écran ou remonter une liste ne les refait pas. */
+private object RenderCache {
+    data class Key(val content: Any?, val width: Int, val height: Int)
+
+    private val images = object : LruCache<Key, ImageBitmap>((Runtime.getRuntime().maxMemory() / 1024 / 6).toInt().coerceAtMost(64 * 1024)) {
+        override fun sizeOf(key: Key, value: ImageBitmap): Int = value.asAndroidBitmap().byteCount / 1024
+    }
+
+    fun get(key: Key): ImageBitmap? = images.get(key)
+    fun put(key: Key, image: ImageBitmap) { images.put(key, image) }
+}
+
+/**
  * Rend un bitmap hors du thread principal et garde l'image précédente tant que la nouvelle
  * n'est pas prête. En mode aperçu (captures), le rendu est fait tout de suite.
+ *
+ * @param key tout ce dont dépend le dessin : deux appels de même clé et de même taille partagent leur image.
+ * @param keep faux pour un dessin qui ne resservira pas (édition en direct, image de vidéo).
  */
 @Composable
-fun rememberRendered(key: Any?, width: Int, height: Int, render: () -> Bitmap): ImageBitmap? {
+fun rememberRendered(key: Any?, width: Int, height: Int, keep: Boolean = true, render: () -> Bitmap): ImageBitmap? {
     if (width <= 0 || height <= 0) return null
     if (LocalInspectionMode.current) return remember(key, width, height) { render().asImageBitmap() }
     val current by rememberUpdatedState(render)
-    var result by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(key, width, height) {
-        result = withContext(Dispatchers.Default) { runCatching { current().asImageBitmap() }.getOrNull() } ?: result
+    val cacheKey = RenderCache.Key(key, width, height)
+    var result by remember { mutableStateOf(RenderCache.get(cacheKey)) }
+    LaunchedEffect(cacheKey) {
+        result = RenderCache.get(cacheKey) ?: withContext(RenderDispatcher) {
+            runCatching {
+                // prepareToDraw envoie l'image à la carte graphique avant la première trame qui la montre.
+                current().also { it.prepareToDraw() }.asImageBitmap().also { if (keep) RenderCache.put(cacheKey, it) }
+            }.getOrNull()
+        } ?: result
     }
     return result
 }
@@ -148,7 +179,7 @@ fun WidgetView(design: WidgetDesign, modifier: Modifier = Modifier, frame: Int =
     BoxWithConstraints(modifier.aspectRatio(design.size.ratio)) {
         val w = constraints.maxWidth
         val h = constraints.maxHeight
-        val image = rememberRendered(listOf(design, now / 60_000L, frame, version), w, h) {
+        val image = rememberRendered(listOf(design, now / 60_000L, frame, version), w, h, keep = !live) {
             Glyphs.init(context)
             WidgetRenderer.render(context, design, w, h, w.toFloat() / design.size.widthDp, RenderEnv(now = now, frame = frame, demo = true, weather = weather))
         }
@@ -161,11 +192,12 @@ fun IconView(pack: IconPack, subject: IconSubject, modifier: Modifier = Modifier
     val context = LocalContext.current
     BoxWithConstraints(modifier.size(size)) {
         val px = constraints.maxWidth
-        val image = remember(pack.id, subject, px) {
+        // Une icône d'origine est un objet propre à chaque lecture des applis : inutile de la garder.
+        val image = rememberRendered(pack.id to subject, px, px, keep = subject.original == null) {
             Glyphs.init(context)
-            IconRenderer.bitmap(context, pack, subject, px.coerceAtLeast(1)).asImageBitmap()
+            IconRenderer.bitmap(context, pack, subject, px)
         }
-        Image(image, subject.letter.ifEmpty { null }, Modifier.fillMaxSize())
+        if (image != null) Image(image, subject.letter.ifEmpty { null }, Modifier.fillMaxSize())
     }
 }
 

@@ -16,7 +16,7 @@ android {
         applicationId = "com.pimpr.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
+        versionCode = 5
         versionName = "1.3.0"
     }
 
@@ -38,6 +38,9 @@ android {
             versionNameSuffix = "-lanceur"
         }
         release {
+            // La version à installer sur un téléphone : bien plus fluide que celle de développement.
+            applicationIdSuffix = ".lanceur"
+            versionNameSuffix = "-lanceur"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
