@@ -93,17 +93,17 @@ class LogicTest {
 
     @Test fun `la recherche ignore les accents et croise les mots`() {
         assertTrue(Themes.search("").size == Themes.all.size)
-        assertTrue(Themes.search("JAPON").any { it.id == "vague" })
-        assertTrue(Themes.search("pixel nuit").all { "pixel" in it.tags })
-        assertTrue(Themes.search("neon").isNotEmpty())
+        assertTrue(Themes.search("CREME").any { it.id == "cerise" })
+        assertTrue(Themes.search("rouge vintage").any { it.id == "cerise" })
+        assertTrue(Themes.search("rouge zzzz").isEmpty())
         assertTrue(Themes.search("zzzz").isEmpty())
-        assertTrue(Themes.popularTags.isNotEmpty())
     }
 
     @Test fun `le catalogue est coherent`() {
         val glyphs = Json.decodeFromString<Map<String, List<String>>>(File("src/main/res/raw/glyphs.json").readText()).keys +
             Json.decodeFromString<Map<String, String>>(File("src/main/res/raw/brands.json").readText()).keys.map { "b_$it" }
         val packs = IconPacks.all.map { it.id }.toSet()
+        assertEquals("une icône d'un pack retiré prend le premier pack", IconPacks.all.first(), IconPacks.get("encre"))
         val fonts = Fonts.all.map { it.id }.toSet()
         val needed = mapOf(Scene.CLOUDS to 7, Scene.AURORA to 2, Scene.COSMOS to 7, Scene.MARBLE to 3, Scene.DUNES to 7, Scene.RETRO to 6, Scene.SHAPES to 2, Scene.FLOWERS to 5, Scene.CHECKER to 3, Scene.PLAIN to 1)
         assertEquals(Themes.all.size, Themes.all.map { it.id }.toSet().size)
@@ -131,6 +131,11 @@ class LogicTest {
         }
         assertEquals(Themes.all.sumOf { it.widgets.size }, Themes.all.flatMap { it.widgets }.map { it.id }.toSet().size)
         for (p in IconPacks.all) assertTrue("fond de ${p.id}", p.backdrop.colors.size >= needed.getValue(p.backdrop.scene))
+        for (p in IconPacks.all) {
+            for (i in p.tiles + p.art.values) assertTrue("image $i", File("src/main/res/raw/${i.removePrefix("res:")}.webp").exists())
+            for (g in p.art.keys) assertTrue("picto dessiné $g", g in glyphs)
+            assertTrue("une tuile par couleur dans ${p.id}", p.tiles.isEmpty() || p.tiles.size == p.swatches.size)
+        }
         for (g in IconPacks.showcase) assertTrue("picto $g", g in glyphs)
         for (code in listOf(0, 1, 2, 3, 45, 51, 61, 71, 80, 85, 95, 1234)) {
             assertTrue(WeatherCodes.glyph(code, true) in glyphs)
@@ -185,9 +190,10 @@ class LogicTest {
         assertEquals(Themes.all.size, all.size)
         val days = (20000L until 20000L + all.size).map { r.pick(r.ALL, it) }
         assertEquals("chaque fond passe une fois avant de reboucler", all.size, days.toSet().size)
-        val cat = com.pimpr.app.model.ThemeCategory.JAPAN
-        val japan = Themes.all.filter { it.category == cat }.map { it.lock }
-        assertTrue((20000L..20030L).all { r.pick(cat.name, it) in japan })
-        assertTrue(r.pick(cat.name, 20000L) != r.pick(cat.name, 20001L))
+        for (cat in com.pimpr.app.model.ThemeCategory.entries) {
+            val walls = Themes.all.filter { it.category == cat }.map { it.lock }
+            if (walls.isEmpty()) assertNull("une catégorie sans thème ne change rien", r.pick(cat.name, 20000L))
+            else assertTrue("fonds de $cat", (20000L..20030L).all { r.pick(cat.name, it) in walls })
+        }
     }
 }

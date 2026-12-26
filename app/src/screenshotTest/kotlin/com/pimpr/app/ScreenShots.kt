@@ -55,7 +55,7 @@ private fun Shot(dark: Boolean = false, tab: String? = null, content: @Composabl
     }
 }
 
-private val D get() = Themes.all.drop(com.pimpr.app.data.catalog.ImageThemes.themes.size)
+private val W get() = Themes.all[0].widgets
 
 private val sampleApps = listOf(
     "com.android.camera" to "Appareil photo", "com.android.calendar" to "Agenda", "com.android.chrome" to "Chrome",
@@ -64,17 +64,14 @@ private val sampleApps = listOf(
 ).map { (pkg, label) -> AppEntry(pkg, label, null, AppGlyphs.glyphFor(pkg, label)) }
 
 private val myDesigns get() = listOf(
-    D[0].widgets[0].copy(id = "a", name = "Horloge givrée"),
-    D[6].widgets[1].copy(id = "b", name = "Jour violet"),
-    D[21].widgets[0].copy(id = "c", name = "Heure guimauve"),
-    D[1].widgets[0].copy(id = "d", name = "Prévisions"),
+    W[0].copy(id = "a"), W[1].copy(id = "b"), W[2].copy(id = "c"), W[8].copy(id = "d"),
 )
 
 @PreviewTest @Preview(widthDp = 412, heightDp = 915) @Composable
 fun Library() = Shot(tab = "library") { LibraryScreen(Themes.all, emptySet(), {}, suggestions = Themes.popularTags) }
 
 @PreviewTest @Preview(widthDp = 412, heightDp = 915) @Composable
-fun LibrarySearch() = Shot(tab = "library") { LibraryScreen(Themes.all, emptySet(), {}, query = "japon", search = Themes::search, suggestions = Themes.popularTags) }
+fun LibrarySearch() = Shot(tab = "library") { LibraryScreen(Themes.all, emptySet(), {}, query = "rouge", search = Themes::search, suggestions = Themes.popularTags) }
 
 @PreviewTest @Preview(widthDp = 412, heightDp = 915) @Composable
 fun EditorQuote() = Shot { EditorScreen(defaultDesign(WidgetType.QUOTE).copy(id = "x"), {}, EditorActions()) }
@@ -93,7 +90,7 @@ fun IconPacksList() = Shot(tab = "icons") { IconPacksScreen(IconPacks.all, {}) }
 
 @PreviewTest @Preview(widthDp = 412, heightDp = 1100) @Composable
 fun IconPackDetail() = Shot {
-    IconPackDetailScreen(IconPacks.get("celeste"), sampleApps, setOf("com.android.camera", "com.instagram.android", "com.spotify.music"), IconMode.WIDGET, null, {}, {}, {}, {}, {}, {}, {})
+    IconPackDetailScreen(IconPacks.get("t-cerise"), sampleApps, setOf("com.android.camera", "com.instagram.android", "com.spotify.music"), IconMode.WIDGET, null, {}, {}, {}, {}, {}, {}, {})
 }
 
 @PreviewTest @Preview(widthDp = 412, heightDp = 1300) @Composable
@@ -106,10 +103,10 @@ fun StudioDark() = Shot(dark = true, tab = "studio") { StudioScreen(emptyList(),
 fun EditorClockContent() = Shot { EditorScreen(defaultDesign(WidgetType.CLOCK).copy(id = "x"), {}, EditorActions()) }
 
 @PreviewTest @Preview(widthDp = 412, heightDp = 1000) @Composable
-fun EditorClockStyle() = Shot { EditorScreen(D[0].widgets[0], {}, EditorActions(), initialTab = EditorTab.STYLE) }
+fun EditorClockStyle() = Shot { EditorScreen(W[0], {}, EditorActions(), initialTab = EditorTab.STYLE) }
 
 @PreviewTest @Preview(widthDp = 412, heightDp = 1000) @Composable
-fun EditorShape() = Shot { EditorScreen(D[4].widgets[0].copy(borderWidth = 2f), {}, EditorActions(), initialTab = EditorTab.SHAPE) }
+fun EditorShape() = Shot { EditorScreen(W[2].copy(borderWidth = 2f), {}, EditorActions(), initialTab = EditorTab.SHAPE) }
 
 @PreviewTest @Preview(widthDp = 412, heightDp = 1000) @Composable
 fun EditorBackground() = Shot { EditorScreen(defaultDesign(WidgetType.WEATHER).copy(id = "x"), {}, EditorActions(), initialTab = EditorTab.BACKGROUND) }
@@ -119,7 +116,7 @@ fun EditorPhotoDark() = Shot(dark = true) { EditorScreen(defaultDesign(WidgetTyp
 
 @PreviewTest @Preview(widthDp = 412, heightDp = 915) @Composable
 fun EditorLargeWeather() = Shot {
-    val d = D[7].widgets[0].copy(size = com.pimpr.app.model.WidgetSize.LARGE)
+    val d = W.first { it.name.startsWith("Prévisions") }.copy(size = com.pimpr.app.model.WidgetSize.LARGE)
     EditorScreen(d, {}, EditorActions())
 }
 
@@ -134,7 +131,7 @@ fun WidgetChooser() = Shot { ConfigScreen(myDesigns.take(2), Templates, {}, {}, 
 fun HomeScreenRemoteViews() = Shot {
     val context = LocalContext.current
     androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-        listOf(D[0].widgets[0], D[5].widgets[2]).forEach { d ->
+        listOf(W[0], W[2]).forEach { d ->
             androidx.compose.ui.viewinterop.AndroidView(
                 factory = { ctx ->
                     val host = android.widget.FrameLayout(ctx)

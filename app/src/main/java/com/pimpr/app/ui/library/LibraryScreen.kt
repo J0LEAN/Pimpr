@@ -57,6 +57,7 @@ import com.pimpr.app.ui.components.WallpaperBox
 
 private const val ALL = "ALL"
 private const val FAVORITES = "FAV"
+private const val SMALL_CATALOG = 6
 
 @Composable
 fun LibraryScreen(
@@ -78,6 +79,8 @@ fun LibraryScreen(
     val featured = remember(themes, day) { themes.filter { it.featured }.ifEmpty { themes.take(1) }.let { it[day % it.size] } }
     val fresh = remember(themes) { themes.filter { "nouveauté" in it.tags } }
     val searching = query.isNotBlank()
+    // Avec quelques thèmes seulement, tout tient sur l'écran : ni recherche, ni filtres, ni rangées.
+    val small = themes.size <= SMALL_CATALOG
     val results = remember(query, themes) { if (searching) search(query) else emptyList() }
 
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding)) {
@@ -86,8 +89,10 @@ fun LibraryScreen(
                 Text("pimpr", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(6.dp))
                 Text("Bibliothèque", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)
-                Spacer(Modifier.height(14.dp))
-                SearchField(query, onQuery)
+                if (!small || searching) {
+                    Spacer(Modifier.height(14.dp))
+                    SearchField(query, onQuery)
+                }
             }
         }
         if (searching) {
@@ -110,6 +115,9 @@ fun LibraryScreen(
                 TagRow(suggestions, onQuery, Modifier.padding(top = 10.dp))
             }
             grid(results, onOpenTheme)
+        } else if (small) {
+            item { FeaturedTheme(featured, { onOpenTheme(featured) }, Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp), label = if (themes.size > 1) "À la une" else featured.category.label) }
+            grid(themes - featured, onOpenTheme)
         } else {
             if (suggestions.isNotEmpty()) item { TagRow(suggestions, onQuery, Modifier.padding(top = 12.dp)) }
             item {
@@ -182,7 +190,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit) {
         PimprIcon("search", tint = scheme.onSurfaceVariant, size = 22.dp)
         Box(Modifier.weight(1f).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
             if (query.isEmpty()) {
-                Text("Chercher : fleurs, chat, pixel, rose…", style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Chercher : rouge, fruit, vintage…", style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             BasicTextField(
                 query, { onQuery(it.take(40)) },
@@ -225,13 +233,13 @@ fun TagRow(tags: List<String>, onTag: (String) -> Unit, modifier: Modifier = Mod
 
 /** Le thème mis en avant : ses deux écrans posés sur son propre fond. */
 @Composable
-private fun FeaturedTheme(theme: Theme, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun FeaturedTheme(theme: Theme, onClick: () -> Unit, modifier: Modifier = Modifier, label: String = "À la une") {
     val ink = if (theme.lightText) Color.White else Color(theme.ink)
     Box(modifier.fillMaxWidth().height(292.dp).clip(RoundedCornerShape(34.dp)).clickable(role = Role.Button, onClick = onClick)) {
         WallpaperBox(theme.home, Modifier.fillMaxSize())
         Row(Modifier.fillMaxSize()) {
             Column(Modifier.weight(1f).padding(start = 22.dp, top = 24.dp, bottom = 22.dp)) {
-                Text("À la une", style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.75f))
+                Text(label, style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.75f))
                 Spacer(Modifier.height(6.dp))
                 Text(theme.name, style = MaterialTheme.typography.headlineMedium, color = ink)
                 Spacer(Modifier.height(8.dp))

@@ -4,31 +4,20 @@ Une application Android pour habiller son téléphone : thèmes complets, packs 
 et widgets entièrement réglables, avec un aperçu fidèle de ce qui sera posé sur
 l'écran d'accueil.
 
-| Bibliothèque | Recherche | Détail d'un thème | Atelier |
+| Bibliothèque | Détail d'un thème | Icônes | Atelier |
 | --- | --- | --- | --- |
-| ![Bibliothèque](docs/screenshots/bibliotheque.png) | ![Recherche](docs/screenshots/recherche.png) | ![Thème](docs/screenshots/theme.png) | ![Atelier](docs/screenshots/atelier.png) |
+| ![Bibliothèque](docs/screenshots/bibliotheque.png) | ![Thème](docs/screenshots/theme.png) | ![Icônes](docs/screenshots/icones.png) | ![Atelier](docs/screenshots/atelier.png) |
 
-Quelques thèmes, écran de verrouillage puis écran d'accueil :
+![Les écrans d'accueil des thèmes](docs/screenshots/themes.jpg)
 
-![Thèmes esthétiques](docs/screenshots/themes-1.png)
-
-![Animaux et mignon](docs/screenshots/themes-2.png)
-
-![Gaming et cosmos](docs/screenshots/themes-3.png)
+![Le thème Cerise : verrouillage, accueil et pack d'icônes](docs/screenshots/cerise.jpg)
 
 ## Ce que fait l'app
 
-**Bibliothèque de thèmes.** 76 thèmes rangés en douze catégories : Esthétique, Nature et
-fleurs, Paysages, Animaux, Mignon, Anime et Japon, Gaming, Cosmos, Art, Pastel, Minimal,
-Néon et rétro. 51 d'entre eux reposent sur des images du domaine public (tableaux,
-estampes, photos de la NASA et des parcs nationaux, pixel art) ; les 25 autres sont
-dessinés par le code. Chaque thème réunit un fond de verrouillage, un fond d'accueil
-assorti, un pack d'icônes et, pour les thèmes à images, une trentaine de widgets déjà réglés. Un thème différent est mis
-à la une chaque jour, et les derniers arrivés ont leur rangée « Nouveautés ».
-
-**Recherche.** Un champ en haut de la bibliothèque cherche dans les noms, les catégories
-et les mots-clés (« japon », « pixel nuit », « rose »…), sans tenir compte des accents.
-Les mots-clés d'un thème se touchent pour relancer la recherche.
+**Bibliothèque de thèmes.** Quarante thèmes rangés par catégorie (esthétique, nature, paysages,
+animaux, Japon…), dont les images ont été créées avec Gemini. Chacun réunit un fond de
+verrouillage, un fond d'accueil assorti, un pack d'icônes et une trentaine de widgets déjà
+réglés. On les retrouve par recherche, par mot-clé ou par catégorie.
 
 **Widgets de thème prêts à poser.** Dans la fiche d'un thème, chaque widget a un bouton
 « Ajouter » : il est enregistré tel quel, avec les images et les couleurs du thème, et
@@ -39,10 +28,10 @@ veut le changer.
 les trois widgets phares, puis les icônes. Android demande de confirmer chaque widget et
 chaque icône, c'est lui qui les pose.
 
-**Packs d'icônes.** Deux packs par thème à images, plus onze styles indépendants : un pack
-aux tuiles unies, et une version « illustrée » dont chaque tuile est taillée dans une
-image du thème. On choisit un pack, on coche ses applis, et Pimpr pose les icônes sur
-l'écran d'accueil :
+**Packs d'icônes.** Deux packs par thème. Le pack principal
+a ses propres tuiles et 16 icônes dessinées pour lui ; la version « illustrée » taille ses
+tuiles dans les images du thème. On choisit un pack, on coche ses applis, et Pimpr pose les
+icônes sur l'écran d'accueil :
 
 - en **widget 1 × 1**, qui garde la forme exacte du pack ;
 - ou en **raccourci** classique.
@@ -51,11 +40,11 @@ Environ 150 applis courantes (Instagram, TikTok, WhatsApp, Spotify, Discord…) 
 leur logo aux couleurs du pack ; les autres ont un pictogramme générique ou gardent leur
 icône d'origine, posée sur la tuile du pack.
 
-**Fonds d'écran.** Un onglet à part : tous les fonds des thèmes, filtrables par catégorie,
-à poser sur l'accueil, le verrouillage ou les deux. « Un nouveau fond chaque jour » fait
-tourner le catalogue, ou une seule catégorie, sans rien demander. Et un créateur de fond :
-tes photos en polaroïds, en mosaïque, en pellicule, en cœur ou en plein écran, sur le
-décor de ton choix (couleur libre ou image d'un thème), avec un mot en bas et un filtre.
+**Fonds d'écran.** Un onglet à part : tous les fonds des thèmes, à poser sur l'accueil, le
+verrouillage ou les deux. « Un nouveau fond chaque jour » est proposé dès que le catalogue
+compte sept fonds. Et un créateur de fond : tes photos en polaroïds, en mosaïque, en
+pellicule, en cœur ou en plein écran, sur le décor de ton choix (couleur libre ou image d'un
+thème), avec un mot en bas et un filtre.
 
 **Atelier de widgets.** Douze types :
 
@@ -153,7 +142,6 @@ Kotlin et Jetpack Compose, un seul module `app`.
 - **Fond du jour.** Le changement est vérifié toutes les six heures : le nouveau fond
   arrive dans la matinée plutôt qu'à minuit pile.
 - **Météo.** Une ville se choisit par recherche ; l'app n'utilise pas la localisation.
-- **Poids.** Les images des thèmes portent l'APK à environ 50 Mo.
 - **Langue.** L'interface est en français uniquement.
 - **Signature.** Les builds sont signés avec la clé de test du dossier `keystore/`,
   publique par nature : elle sert à installer et mettre à jour des builds de test, pas à
@@ -161,7 +149,7 @@ Kotlin et Jetpack Compose, un seul module `app`.
 
 ## Crédits
 
-Images des thèmes dans le domaine public ou sous CC0 (liste dans
+Images des thèmes créées avec Gemini (voir
 [docs/CREDITS-IMAGES.md](docs/CREDITS-IMAGES.md)), pictogrammes Material Symbols
 (Apache 2.0), logos Simple Icons (CC0, marques de leurs propriétaires), polices sous
 licence SIL Open Font, données météo Open-Meteo (CC BY 4.0). Détails dans
