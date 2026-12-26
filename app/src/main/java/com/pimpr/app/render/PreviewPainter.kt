@@ -3,6 +3,7 @@ package com.pimpr.app.render
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.util.LruCache
@@ -101,15 +102,32 @@ object PreviewPainter {
 
         val br = w * 0.07f
         val by = h * 0.915f
+        // Le bas de la photo peut être bien plus sombre que le haut : boutons blancs dans ce cas.
+        val foot = if (isDark(bmp, w * 0.5f, by)) Color.WHITE else color
         listOf(w * 0.16f to "flashlight_on", w * 0.84f to "photo_camera").forEach { (cx, name) ->
-            p.color = Colors.withAlpha(color, 0.22f)
+            val tint = if (isDark(bmp, cx, by)) Color.WHITE else color
+            p.color = Colors.withAlpha(tint, 0.22f)
             c.drawCircle(cx, by, br, p)
-            p.color = color
+            p.color = tint
             Glyphs.draw(c, name, true, cx - br * 0.55f, by - br * 0.55f, br * 1.1f, p)
         }
-        p.color = Colors.withAlpha(color, 0.85f)
+        p.color = Colors.withAlpha(foot, 0.85f)
         c.drawRoundRect(RectF(w * 0.36f, h * 0.972f, w * 0.64f, h * 0.979f), h, h, p)
         return bmp
+    }
+
+    /** Luminosité moyenne de l'image autour d'un point, pour choisir un dessin clair ou foncé. */
+    private fun isDark(bmp: Bitmap, x: Float, y: Float): Boolean {
+        val step = bmp.width * 0.03f
+        var sum = 0.0
+        for (i in -2..2) for (j in -2..2) {
+            val px = bmp.getPixel(
+                (x + i * step).toInt().coerceIn(0, bmp.width - 1),
+                (y + j * step).toInt().coerceIn(0, bmp.height - 1),
+            )
+            sum += (0.299 * Color.red(px) + 0.587 * Color.green(px) + 0.114 * Color.blue(px)) / 255
+        }
+        return sum / 25 < 0.6
     }
 
     fun home(ctx: Context, theme: Theme, width: Int, height: Int, now: Long): Bitmap {

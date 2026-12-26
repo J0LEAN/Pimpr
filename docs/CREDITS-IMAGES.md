@@ -42,6 +42,10 @@ D'où viennent les images embarquées, thème par thème. Elles ont été recadr
 
 - Images créées avec Gemini, l'IA de Google.
 
+## Abeille
+
+- Images créées avec Gemini, l'IA de Google.
+
 ## Nounours
 
 - Images créées avec Gemini, l'IA de Google.
@@ -54,10 +58,58 @@ D'où viennent les images embarquées, thème par thème. Elles ont été recadr
 
 - Images créées avec Gemini, l'IA de Google.
 
+## Arcade
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Quête
+
+- Images créées avec Gemini, l'IA de Google.
+
 ## Minuit
 
 - Images créées avec Gemini, l'IA de Google.
 
+## Planète
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Atelier
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Macaron
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Galet
+
+- Images créées avec Gemini, l'IA de Google.
+
 ## Vinyle
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Disco
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Café crème
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Bibliothèque
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Denim
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Chrome
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Champagne
 
 - Images créées avec Gemini, l'IA de Google.
