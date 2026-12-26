@@ -14,7 +14,7 @@ l'écran d'accueil.
 
 ## Ce que fait l'app
 
-**Bibliothèque de thèmes.** Vingt-huit thèmes rangés par catégorie (esthétique, nature, paysages,
+**Bibliothèque de thèmes.** Quarante thèmes rangés par catégorie (esthétique, nature, paysages,
 animaux, Japon…), dont les images ont été créées avec Gemini. Chacun réunit un fond de
 verrouillage, un fond d'accueil assorti, un pack d'icônes et une trentaine de widgets déjà
 réglés. On les retrouve par recherche, par mot-clé ou par catégorie.

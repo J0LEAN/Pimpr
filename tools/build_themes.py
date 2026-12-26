@@ -170,8 +170,11 @@ def kit_tiles(sheet, size=384):
 LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
 
 
-def kit_boxes(a):
-    """Le cadre (gauche, haut, droite, bas) de chacun des seize objets de la planche."""
+def kit_boxes(a, tint_gap=18):
+    """Le cadre (gauche, haut, droite, bas) de chacun des seize objets de la planche.
+
+    `tint_gap` : écart de couleur avec le fond à partir duquel un point est un objet ; à baisser (clé
+    `iconGap` du thème) quand des objets très pâles sont coupés."""
     size = a.shape[0]
     cell = size / 4
     step = 2
@@ -187,7 +190,7 @@ def kit_boxes(a):
         back = np.median(rim, 0)
         light = part @ LUMA / (back @ LUMA)
         hue = np.abs(part / np.maximum(light, 0.05)[..., None] - back).max(2) * np.minimum(light, 1)
-        mask[ys, xs] = (hue > 18) | (light < 0.45)
+        mask[ys, xs] = (hue > tint_gap) | (light < 0.45)
     mask = ndimage.median_filter(mask, 5)
     # Chaque morceau va à la case où se trouve son centre, même s'il en déborde.
     label, n = ndimage.label(mask)
@@ -203,10 +206,10 @@ def kit_boxes(a):
     return [tuple(v * step for v in f) for f in found]
 
 
-def kit_icons(sheet, ground, size=ICON):
+def kit_icons(sheet, ground, size=ICON, tint_gap=18):
     """Les seize objets, chacun recentré sur un fond uni dont les bords valent exactement `ground`."""
     a = np.asarray(sheet).astype(np.float32)
-    boxes = kit_boxes(a)
+    boxes = kit_boxes(a, tint_gap)
     usual = float(np.median([max(r - l, b - t) for l, t, r, b in boxes]))
     goal = np.array(ground, np.float32)
     out = []
@@ -308,7 +311,7 @@ def main():
             pal["tiles"] = [tuple(round(v) for v in np.asarray(t).reshape(-1, 3).mean(0)) for t in tiles]
             for i, t in enumerate(tiles, 1):
                 save(t, f"t{i}", 84)
-            for name, im in zip(KIT_ICONS, kit_icons(Image.open(find(d, "icones")).convert("RGB"), pal["card2"])):
+            for name, im in zip(KIT_ICONS, kit_icons(Image.open(find(d, "icones")).convert("RGB"), pal["card2"], tint_gap=spec.get("iconGap", 18))):
                 save(im, f"i_{name}", 82)
             if find(d, "texture"):
                 texture = Image.open(find(d, "texture"))

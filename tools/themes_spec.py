@@ -156,7 +156,7 @@ THEMES = [
     t("eucalyptus", "Eucalyptus", "Feuilles argentées, coton blanc et verre soufflé", "NATURE",
       "vert eucalyptus feuille spa sauge calme frais", "marcellus",
       "Inspire lentement.", quoteFont="sacramento", ornament="opacity", recipe=0, kit=True,
-      dark=False, main=0x5D7F73, base=0xF3F5F0, card=0x5D7F73, card2=0xF3F5F0, accent=0x9C8468),
+      dark=False, main=0x5D7F73, base=0xF3F5F0, card=0x5D7F73, card2=0xF3F5F0, accent=0x9C8468, iconGap=11),
     t("coquelicot", "Coquelicot", "Rouge papier froissé, blé doré et champs de juin", "NATURE",
       "rouge fleur coquelicot blé champ été campagne", "abril",
       "Fragile et flamboyant.", quoteFont="caveat", ornament="local_florist", recipe=2, kit=True,

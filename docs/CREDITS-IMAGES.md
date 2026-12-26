@@ -106,10 +106,58 @@ D'où viennent les images embarquées, thème par thème. Elles ont été recadr
 
 - Images créées avec Gemini, l'IA de Google.
 
+## Baroque
+
+- Images créées avec Gemini, l'IA de Google.
+
 ## Chrome
 
 - Images créées avec Gemini, l'IA de Google.
 
 ## Champagne
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Boudoir
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Tournesol
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Eucalyptus
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Coquelicot
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Citrouille
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Fraise des bois
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Givre
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Succulente
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Jungle
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Toscane
+
+- Images créées avec Gemini, l'IA de Google.
+
+## Phare
 
 - Images créées avec Gemini, l'IA de Google.
