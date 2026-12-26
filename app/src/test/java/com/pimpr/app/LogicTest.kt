@@ -1,5 +1,6 @@
 package com.pimpr.app
 
+import com.pimpr.app.data.AppEntry
 import com.pimpr.app.data.AppGlyphs
 import com.pimpr.app.data.PimprJson
 import com.pimpr.app.data.WeatherCodes
@@ -17,6 +18,8 @@ import com.pimpr.app.model.WeatherContent
 import com.pimpr.app.model.WidgetDesign
 import com.pimpr.app.render.Fonts
 import com.pimpr.app.render.WidgetRenderer
+import com.pimpr.app.ui.icons.IconScope
+import com.pimpr.app.ui.icons.splitApps
 import com.pimpr.app.widget.Schedules
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -89,6 +92,16 @@ class LogicTest {
         assertEquals("shopping_cart", AppGlyphs.glyphFor("com.amazon.mShop.android.shopping", "Amazon"))
         assertEquals("partly_cloudy_day", AppGlyphs.glyphFor("fr.exemple.app", "Météo locale"))
         assertNull(AppGlyphs.glyphFor("com.acme.zzz", "Zzz"))
+    }
+
+    @Test fun `le choix des icones separe les dessinees de celles qui recoivent le fond`() {
+        fun app(pkg: String, label: String) = AppEntry(pkg, label, null, AppGlyphs.glyphFor(pkg, label))
+        val apps = listOf(app("com.google.android.gm", "Gmail"), app("com.instagram.android", "Instagram"), app("com.acme.zzz", "Zzz"))
+        fun pkgs(pack: String, scope: IconScope) = splitApps(IconPacks.get(pack), apps, scope).let { (a, b) -> a.map { it.label } to b.map { it.label } }
+        assertEquals(listOf("Gmail") to emptyList<String>(), pkgs("t-cerise", IconScope.DRAWN))
+        assertEquals(listOf("Gmail") to listOf("Instagram", "Zzz"), pkgs("t-cerise", IconScope.ALL))
+        // La version illustrée n'a pas d'icône dessinée : toutes les applis reçoivent la tuile, quel que soit le choix.
+        assertEquals(emptyList<String>() to apps.map { it.label }, pkgs("p-cerise", IconScope.DRAWN))
     }
 
     @Test fun `la recherche ignore les accents et croise les mots`() {

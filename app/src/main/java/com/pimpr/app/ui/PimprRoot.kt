@@ -42,6 +42,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.pimpr.app.BuildConfig
 import com.pimpr.app.Services
 import com.pimpr.app.data.AppEntry
@@ -79,6 +80,8 @@ import com.pimpr.app.ui.components.LocalWeather
 import com.pimpr.app.ui.components.LocalWeatherVersion
 import com.pimpr.app.ui.icons.IconMode
 import com.pimpr.app.ui.icons.IconPackDetailScreen
+import com.pimpr.app.ui.icons.IconScope
+import com.pimpr.app.ui.icons.splitApps
 import com.pimpr.app.ui.icons.IconPacksScreen
 import com.pimpr.app.ui.icons.PinQueue
 import com.pimpr.app.ui.library.LibraryScreen
@@ -188,7 +191,10 @@ fun PimprRoot(services: Services, pendingEdit: String?, onEditConsumed: () -> Un
                 val theme = Themes.get(entry.arguments?.getString("id").orEmpty())
                 if (theme == null) LaunchedEffect(Unit) { nav.popBackStack() } else ThemeRoute(services, nav, theme, onShowStudio = { tab = "studio" }, onTag = { query = it; tab = "library"; nav.popBackStack("home", inclusive = false) })
             }
-            composable("pack/{id}") { entry -> PackRoute(nav, entry.arguments?.getString("id").orEmpty()) }
+            composable("pack/{id}?scope={scope}", listOf(navArgument("scope") { nullable = true; defaultValue = null })) { entry ->
+                val scope = IconScope.entries.firstOrNull { it.name == entry.arguments?.getString("scope") }
+                PackRoute(nav, entry.arguments?.getString("id").orEmpty(), scope ?: IconScope.DRAWN)
+            }
             composable("maker") { MakerRoute(nav) }
             composable("editor/{id}") { entry -> EditorRoute(services, nav, entry.arguments?.getString("id").orEmpty()) }
         }
@@ -232,8 +238,10 @@ private fun screenSize(context: Context): Pair<Int, Int> {
 private fun setWallpaper(context: Context, target: WallpaperTarget, render: (lock: Boolean, w: Int, h: Int) -> android.graphics.Bitmap) {
     val manager = WallpaperManager.getInstance(context)
     val (w, h) = screenSize(context)
-    if (target != WallpaperTarget.LOCK) manager.setBitmap(render(false, w, h), null, true, WallpaperManager.FLAG_SYSTEM)
-    if (target != WallpaperTarget.HOME) manager.setBitmap(render(true, w, h), null, true, WallpaperManager.FLAG_LOCK)
+    // setBitmap renvoie 0, sans erreur, quand le téléphone refuse le fond.
+    fun put(lock: Boolean, flag: Int) = check(manager.setBitmap(render(lock, w, h), null, true, flag) != 0) { "fond refusé" }
+    if (target != WallpaperTarget.LOCK) put(false, WallpaperManager.FLAG_SYSTEM)
+    if (target != WallpaperTarget.HOME) put(true, WallpaperManager.FLAG_LOCK)
 }
 
 private fun applyWallpaper(context: Context, theme: Theme, target: WallpaperTarget) =
@@ -309,11 +317,13 @@ private fun ThemeRoute(services: Services, nav: NavHostController, theme: Theme,
     val scope = rememberCoroutineScope()
     val favorites by services.prefs.favorites.collectAsStateWithLifecycle()
     var applying by remember { mutableStateOf(false) }
+    var homeDone by rememberSaveable { mutableStateOf(false) }
+    var lockDone by rememberSaveable { mutableStateOf(false) }
     ThemeDetailScreen(
         theme = theme,
         pack = IconPacks.get(theme.iconPack),
         favorite = theme.id in favorites,
-        applying = applying,
+        applying = applying, homeDone = homeDone, lockDone = lockDone,
         onBack = { nav.popBackStack() },
         onToggleFavorite = { services.prefs.toggleFavorite(theme.id) },
         onApplyWallpaper = { target ->
@@ -321,6 +331,8 @@ private fun ThemeRoute(services: Services, nav: NavHostController, theme: Theme,
                 applying = true
                 val ok = withContext(Dispatchers.Default) { runCatching { applyWallpaper(context, theme, target) }.isSuccess }
                 applying = false
+                if (ok && target != WallpaperTarget.LOCK) homeDone = true
+                if (ok && target != WallpaperTarget.HOME) lockDone = true
                 toast(context, if (ok) WALL_OK else WALL_KO)
             }
         },
@@ -342,7 +354,7 @@ private fun ThemeRoute(services: Services, nav: NavHostController, theme: Theme,
             services.draft = copy
             nav.navigate("editor/${copy.id}")
         },
-        onOpenPack = { nav.navigate("pack/${theme.iconPack}") },
+        onOpenPack = { scope -> nav.navigate("pack/${theme.iconPack}" + scope?.let { "?scope=${it.name}" }.orEmpty()) },
         onOpenPhotoPack = "p-${theme.id}".takeIf { id -> IconPacks.all.any { it.id == id } }?.let { id -> { nav.navigate("pack/$id") } },
     )
 }
@@ -350,11 +362,14 @@ private fun ThemeRoute(services: Services, nav: NavHostController, theme: Theme,
 // ---------------------------------------------------------------- Pack d'icônes
 
 @Composable
-private fun PackRoute(nav: NavHostController, packId: String) {
+private fun PackRoute(nav: NavHostController, packId: String, initialScope: IconScope) {
     val context = LocalContext.current
     val pack = remember(packId) { IconPacks.get(packId) }
     val apps by produceState<List<AppEntry>?>(null) { value = withContext(Dispatchers.IO) { InstalledApps.load(context) } }
-    var selected by remember { mutableStateOf(emptySet<String>()) }
+    var scope by rememberSaveable { mutableStateOf(initialScope) }
+    // Rien de choisi encore : les icônes dessinées sont cochées d'office, les autres applis attendent d'être choisies.
+    var picked by rememberSaveable { mutableStateOf<Set<String>?>(null) }
+    val selected = picked ?: remember(apps) { apps.orEmpty().filter { pack.hasDrawn(it.glyph) }.map { it.pkg }.toSet() }
     var mode by rememberSaveable { mutableStateOf(IconMode.WIDGET) }
     var queue by remember { mutableStateOf<PinQueue?>(null) }
 
@@ -372,13 +387,14 @@ private fun PackRoute(nav: NavHostController, packId: String) {
     }
 
     IconPackDetailScreen(
-        pack = pack, apps = apps, selected = selected, mode = mode, queue = queue,
+        pack = pack, apps = apps, selected = selected, mode = mode, queue = queue, scope = scope, onScope = { scope = it },
         onBack = { nav.popBackStack() },
-        onToggle = { app -> selected = if (app.pkg in selected) selected - app.pkg else selected + app.pkg },
-        onSelectAll = { all -> selected = if (all) apps.orEmpty().map { it.pkg }.toSet() else emptySet() },
+        onToggle = { app -> picked = if (app.pkg in selected) selected - app.pkg else selected + app.pkg },
+        onSelect = { list, on -> list.map { it.pkg }.toSet().let { picked = if (on) selected + it else selected - it } },
         onMode = { mode = it },
         onStart = {
-            queue = PinQueue(apps.orEmpty().filter { it.pkg in selected }, 0)
+            val (drawn, others) = splitApps(pack, apps.orEmpty(), scope)
+            queue = PinQueue((drawn + others).filter { it.pkg in selected }, 0)
             pinCurrent()
         },
         onPinNext = { pinCurrent() },
